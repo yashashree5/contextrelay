@@ -295,8 +295,8 @@ function bars(el, rows) {
 
 function scorecard(B) {
   const S = B.summary, base = B.baseline, ours = B.ours;
-  const cols = [base, ...B.policies.filter(p => p !== base && p !== ours), ours].filter(p => S[p]);
-  const head = { frontier: "Full history (baseline)", full: "Full history (baseline)", truncate: "Truncation (obvious fix)", relay_rewrite: "Relay-rewrite", relay_append: "ContextRelay (ours)" };
+  const cols = [base, ours].filter(p => S[p]);
+  const head = { frontier: "Baseline · Frontier", full: "Baseline · Frontier", truncate: "Truncation (obvious fix)", relay_rewrite: "Relay-rewrite", relay_append: "Frontier + ContextRelay" };
   const sp = B.split || { heavy: {}, light: {} };
   const ci = x => x && x.ci && x.ci[0] != null ? `<br><small style="color:var(--ink-3)">${pct(x.ci[0])}–${pct(x.ci[1])}</small>` : "";
   const R = [
@@ -324,9 +324,9 @@ function scorecard(B) {
   });
   const lab = p => head[p] || S[p].label;
   h += `<tr class="g"><td colspan="${cols.length + 2}">Statistics</td></tr>`;
-  (B.pairs || []).forEach(x => { h += `<tr><td class="nb">10</td><td>McNemar: ${esc(lab(x.ours))} vs ${esc(lab(x.vs))}<br><small style="color:var(--ink-3)">only ours right ${x.only_ours} · only ${esc(lab(x.vs).split(" (")[0].toLowerCase())} right ${x.only_other} · ${x.pairs} paired tasks</small></td><td colspan="${cols.length}" style="text-align:left">p = <b>${x.p < 0.001 ? "&lt; 0.001" : fmt(x.p, 3)}</b> · ${x.p < .05 ? (x.only_ours > x.only_other ? "ours significantly better" : "ours significantly worse") : "no significant difference"}</td></tr>`; });
+  (B.pairs || []).filter(x => x.vs === base).forEach(x => { h += `<tr><td class="nb">10</td><td>McNemar: ${esc(lab(x.ours))} vs ${esc(lab(x.vs))}<br><small style="color:var(--ink-3)">only ours right ${x.only_ours} · only ${esc(lab(x.vs).split(" (")[0].toLowerCase())} right ${x.only_other} · ${x.pairs} paired tasks</small></td><td colspan="${cols.length}" style="text-align:left">p = <b>${x.p < 0.001 ? "&lt; 0.001" : fmt(x.p, 3)}</b> · ${x.p < .05 ? (x.only_ours > x.only_other ? "ours significantly better" : "ours significantly worse") : "no significant difference"}</td></tr>`; });
   $("#score").innerHTML = h + "</tbody></table>";
-  $("#scoreFoot").textContent = `Best value in each row in green. Same model, tasks, tools, prompt and checker for every column. ${cols.includes("truncate") ? (S.truncate.n_tasks || S.truncate.n || 0) < 100 ? "Truncation column: run in progress, partial tasks. " : "Truncation fails by looping: with old outputs replaced, the model re-fetches them until it hits the 15-turn limit. " : "Truncation control is still running and appears here when it finishes. "}GPT-5.5 is not served on Fireworks, so the frontier model is Kimi K3.`;
+  $("#scoreFoot").textContent = `Best value in each row in green. Same model, tasks, tools, prompt and checker for both columns. The truncation control (44% pass rate, p < 0.001 vs ContextRelay) is in the README. ` || `${cols.includes("truncate") ? (S.truncate.n_tasks || S.truncate.n || 0) < 100 ? "Truncation column: run in progress, partial tasks. " : "Truncation fails by looping: with old outputs replaced, the model re-fetches them until it hits the 15-turn limit. " : "Truncation control is still running and appears here when it finishes. "}GPT-5.5 is not served on Fireworks, so the frontier model is Kimi K3.`;
 }
 
 function nemo(N) {
@@ -340,7 +340,7 @@ function nemo(N) {
 }
 
 const COL = { frontier: "var(--base)", full: "var(--base)", truncate: "#8E8E8E", relay_rewrite: "#B07CC6", relay_append: "var(--ours)" };
-const SHORTN = { frontier: "Full history", full: "Full history", truncate: "Truncation", relay_rewrite: "Relay-rewrite", relay_append: "ContextRelay" };
+const SHORTN = { frontier: "Baseline · Frontier", full: "Baseline · Frontier", truncate: "Truncation", relay_rewrite: "Relay-rewrite", relay_append: "Frontier + ContextRelay" };
 const chipsHTML = (motif, extra = "") => `<div class="chips">${motif}<span class="chip fw">Fireworks</span><span class="chip">Kimi K3</span>${extra}</div>`;
 const M = { min: `<span class="chip min">① Minimization</span>`, con: `<span class="chip con">② Contamination</span>`, br: `<span class="chip br">③ Branching</span>` };
 const delta = (a, b, lowerBetter = true) => {
@@ -351,7 +351,7 @@ const delta = (a, b, lowerBetter = true) => {
 };
 // horizontal bars, one row per policy
 function hbars(cols, val, fmtv, max, opts = {}) {
-  const W = 360, rh = 30, L = 92, R = 70, H = cols.length * rh + 6, sc = v => (W - L - R) * Math.max(0, v) / (max || 1);
+  const W = 400, rh = 30, L = 170, R = 70, H = cols.length * rh + 6, sc = v => (W - L - R) * Math.max(0, v) / (max || 1);
   return `<svg viewBox="0 0 ${W} ${H}" role="img">${cols.map((p, i) => { const v = val(p), y = i * rh + 6;
     return `<text x="0" y="${y + 13}">${SHORTN[p]}</text><rect x="${L}" y="${y + 2}" width="${W - L - R}" height="14" rx="4" fill="var(--panel-2)"/>
     ${v == null ? "" : `<rect class="grow" style="animation-delay:${i * 120}ms" x="${L}" y="${y + 2}" width="${Math.max(2, sc(v))}" height="14" rx="4" fill="${COL[p]}"/>`}
@@ -359,7 +359,7 @@ function hbars(cols, val, fmtv, max, opts = {}) {
 }
 // dot + 95% CI interval on a 0-100% axis
 function ciPlot(rows) {
-  const W = 360, rh = 32, L = 92, R = 56, H = rows.length * rh + 22, x = v => L + (W - L - R) * v;
+  const W = 400, rh = 32, L = 170, R = 56, H = rows.length * rh + 22, x = v => L + (W - L - R) * v;
   let g = [0, .25, .5, .75, 1].map(t => `<line class="ax" x1="${x(t)}" x2="${x(t)}" y1="2" y2="${H - 18}"/><text x="${x(t)}" y="${H - 4}" text-anchor="middle">${t * 100}%</text>`).join("");
   rows.forEach(([lab, c, v, ci], i) => { const y = i * rh + 16; if (v == null) return;
     g += `<text x="0" y="${y + 4}">${lab}</text>`;
@@ -368,7 +368,7 @@ function ciPlot(rows) {
   return `<svg viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`;
 }
 function dumbbell(cols, sp) {
-  const W = 360, rh = 34, L = 130, R = 16, H = cols.length * rh + 22, x = v => L + (W - L - R) * v;
+  const W = 400, rh = 34, L = 170, R = 16, H = cols.length * rh + 22, x = v => L + (W - L - R) * v;
   let g = [0, .5, 1].map(t => `<line class="ax" x1="${x(t)}" x2="${x(t)}" y1="2" y2="${H - 18}"/><text x="${x(t)}" y="${H - 4}" text-anchor="middle">${t * 100}%</text>`).join("");
   cols.forEach((p, i) => { const h = sp.heavy[p], l = sp.light[p], y = i * rh + 16; if (!h || !l) return;
     g += `<text x="0" y="${y + 4}">${SHORTN[p]}</text><line x1="${x(h.accuracy)}" x2="${x(l.accuracy)}" y1="${y}" y2="${y}" stroke="${COL[p]}" stroke-width="3" opacity=".6"/>
@@ -384,14 +384,14 @@ function rings(cols, val) {
     <text class="vl" x="${cx}" y="${cy + 5}" text-anchor="middle" style="font-size:15px">${pct(v)}</text><text x="${cx}" y="${H - 6}" text-anchor="middle">${SHORTN[p]}</text>`; }).join("")}</svg>`;
 }
 function stackTok(cols, S) {
-  const W = 360, rh = 34, L = 92, R = 58, H = cols.length * rh + 8, max = Math.max(...cols.map(p => S[p].total_tokens_per_task || 0)), sc = v => (W - L - R) * v / max;
+  const W = 400, rh = 34, L = 170, R = 58, H = cols.length * rh + 8, max = Math.max(...cols.map(p => S[p].total_tokens_per_task || 0)), sc = v => (W - L - R) * v / max;
   return `<svg viewBox="0 0 ${W} ${H}" role="img">${cols.map((p, i) => { const s = S[p], y = i * rh + 6, fr = s.fresh_per_task || 0, ca = Math.max(0, (s.tokens_per_task || 0) - fr), ou = Math.max(0, (s.total_tokens_per_task || 0) - (s.tokens_per_task || 0));
     let x0 = L; const seg = (v, c) => { const w = sc(v), r = `<rect class="grow" x="${x0}" y="${y}" width="${Math.max(0, w - 2)}" height="18" rx="3" fill="${c}"/>`; x0 += w; return r; };
     return `<text x="0" y="${y + 13}">${SHORTN[p]}</text>${seg(fr, "var(--fresh)")}${seg(ca, "var(--cached)")}${seg(ou, "#6b6b6b")}<text class="vl" x="${W}" y="${y + 13}" text-anchor="end">${kfmt(s.total_tokens_per_task)}</text>`; }).join("")}</svg>
     <div class="legend" style="font-size:11px"><span><i style="background:var(--fresh)"></i>input, fresh</span><span><i style="background:var(--cached)"></i>input, from cache</span><span><i style="background:#6b6b6b"></i>output</span></div>`;
 }
 function rangePlot(cols, S) {
-  const W = 360, rh = 30, L = 92, R = 16, H = cols.length * rh + 22, max = Math.ceil(Math.max(...cols.map(p => S[p].ttft_p95 || 0)) + .5), x = v => L + (W - L - R) * v / max;
+  const W = 400, rh = 30, L = 170, R = 16, H = cols.length * rh + 22, max = Math.ceil(Math.max(...cols.map(p => S[p].ttft_p95 || 0)) + .5), x = v => L + (W - L - R) * v / max;
   let g = Array.from({ length: max + 1 }, (_, t) => `<line class="ax" x1="${x(t)}" x2="${x(t)}" y1="2" y2="${H - 18}"/><text x="${x(t)}" y="${H - 4}" text-anchor="middle">${t}s</text>`).join("");
   cols.forEach((p, i) => { const s = S[p], y = i * rh + 14;
     g += `<text x="0" y="${y + 4}">${SHORTN[p]}</text><line x1="${x(s.ttft_p50)}" x2="${x(s.ttft_p95)}" y1="${y}" y2="${y}" stroke="${COL[p]}" stroke-width="3" opacity=".45"/>
@@ -415,32 +415,32 @@ function mcnemar(pairs) {
 
 function ten(B, N) {
   const S = B.summary, ours = B.ours, base = B.baseline;
-  const cols = [base, ...B.policies.filter(p => p !== base && p !== ours), ours].filter(p => S[p]);
+  const cols = [base, ours].filter(p => S[p]);
   const sp = B.split || { heavy: {}, light: {} }, o = S[ours], b = S[base];
   const NS = N && N.summary && N.summary.full && N.summary.relay_append ? N.summary : null;
   const nv = (f, lowerBetter = true) => NS ? `<div class="nv-line"><b>NVIDIA Nemotron 3 Ultra</b>: ${f(NS.full)} → ${f(NS.relay_append)}</div>` : "";
-  $("#tenLegend").innerHTML = cols.map(p => `<span><i style="background:${COL[p]}"></i>${SHORTN[p]}${p === ours ? " (ours)" : p === base ? " (baseline)" : " (obvious fix)"}</span>`).join("");
+  $("#tenLegend").innerHTML = cols.map(p => `<span><i style="background:${COL[p]}"></i>${SHORTN[p]}${""}</span>`).join("");
   const tile = (n, title, q, big, vis, chips, foot = "", star = false) => `<article class="mt${star ? " star" : ""}"><div class="hd"><span class="no">${n}</span><div><h3>${title}</h3><div class="q">${q}</div></div></div><div class="big">${big}</div>${vis}${foot}${foot.includes("nv-line") ? chips.replace(/<\/div>$/, '<span class="chip nv">NVIDIA Nemotron</span></div>') : chips}</article>`;
   const hl = sp.heavy[ours], ll = sp.light[ours];
-  const tr = S.truncate;
+  const tr = null;
   let h = `<div class="grp">Quality</div><div class="ten">`;
   h += tile(1, "Pass rate", "Every task graded against its SQL answer, with 95% confidence interval",
-    `${pct(o.accuracy)}<small>vs ${pct(b.accuracy)} full history${tr ? ` · ${pct(tr.accuracy)} truncation` : ""}</small>`,
+    `${pct(o.accuracy)}<small>vs ${pct(b.accuracy)} baseline · frontier${tr ? ` · ${pct(tr.accuracy)} truncation` : ""}</small>`,
     ciPlot(cols.map(p => [SHORTN[p], COL[p], S[p].accuracy, S[p].accuracy_ci])), chipsHTML(""), nv(s => pct(s.accuracy)));
   h += tile(2, "Pass rate: heavy vs light tasks", `Heavy = baseline prompt above ${kfmt(sp.threshold)} tokens (n = 50 each)`,
     `${pct(hl && hl.accuracy)}<small>heavy · ${pct(ll && ll.accuracy)} light</small>`, dumbbell(cols, sp) + `<div class="legend" style="font-size:11px"><span>● heavy</span><span>○ light</span></div>`, chipsHTML(M.min));
   h += tile(3, "Pass rate on the control", "Light tasks with little bloat: the harness must do no harm",
-    `${pct(ll && ll.accuracy)}<small>vs ${pct(sp.light[base] && sp.light[base].accuracy)} full history</small>`, rings(cols, p => sp.light[p] && sp.light[p].accuracy), chipsHTML(""));
+    `${pct(ll && ll.accuracy)}<small>vs ${pct(sp.light[base] && sp.light[base].accuracy)} baseline · frontier</small>`, rings(cols, p => sp.light[p] && sp.light[p].accuracy), chipsHTML(""));
   h += `</div><div class="grp">Efficiency</div><div class="ten">`;
   h += tile(4, "Tokens: per call and per task", `Input per model call ${kfmt(b.input_per_call)} → <b style="color:var(--ink)">${kfmt(o.input_per_call)}</b>`,
     `${kfmt(o.total_tokens_per_task)}${delta(b.total_tokens_per_task, o.total_tokens_per_task)}<small>total per task</small>`, stackTok(cols, S), chipsHTML(M.min + M.br), nv(s => kfmt(s.total_tokens_per_task) + " / task"), true);
   h += tile(5, "Time to first token", "Per model call, median and p95",
-    `${fmt(o.ttft_p50, 2)} s<small>median · full history ${fmt(b.ttft_p50, 2)} s</small>`, rangePlot(cols, S), chipsHTML(M.min), nv(s => fmt(s.ttft_p50, 2) + " s"));
+    `${fmt(o.ttft_p50, 2)} s<small>median · baseline · frontier ${fmt(b.ttft_p50, 2)} s</small>`, rangePlot(cols, S), chipsHTML(M.min), nv(s => fmt(s.ttft_p50, 2) + " s"));
   h += tile(6, "Total latency per task", "Median, question to final answer",
-    `${fmt(o.wall_p50, 1)} s<small>vs ${fmt(b.wall_p50, 1)} s full${tr ? ` · ${fmt(tr.wall_p50, 1)} s truncation` : ""}</small>`, hbars(cols, p => S[p].wall_p50, v => fmt(v, 1) + " s", Math.max(...cols.map(p => S[p].wall_p50 || 0))), chipsHTML(M.br), nv(s => fmt(s.wall_p50, 1) + " s"));
+    `${fmt(o.wall_p50, 1)} s<small>vs ${fmt(b.wall_p50, 1)} s baseline${tr ? ` · ${fmt(tr.wall_p50, 1)} s truncation` : ""}</small>`, hbars(cols, p => S[p].wall_p50, v => fmt(v, 1) + " s", Math.max(...cols.map(p => S[p].wall_p50 || 0))), chipsHTML(M.br), nv(s => fmt(s.wall_p50, 1) + " s"));
   h += `</div><div class="ten" style="grid-template-columns:minmax(0,1fr)">`;
   h += tile(7, "Cost per 1,000 correct answers · the main metric", "Cached tokens billed at the cached rate; failures still cost",
-    `${money(o.cost_per_1000_correct)}${delta(b.cost_per_1000_correct, o.cost_per_1000_correct)}<small>vs ${money(b.cost_per_1000_correct)} full history${tr ? ` · ${money(tr.cost_per_1000_correct)} truncation` : ""}</small>`,
+    `${money(o.cost_per_1000_correct)}${delta(b.cost_per_1000_correct, o.cost_per_1000_correct)}<small>vs ${money(b.cost_per_1000_correct)} baseline · frontier${tr ? ` · ${money(tr.cost_per_1000_correct)} truncation` : ""}</small>`,
     `<div style="max-width:620px">${coins(cols, S)}</div>`, chipsHTML(M.min + M.con + M.br), nv(s => money(s.cost_per_1000_correct)), true);
   h += `</div><div class="grp">Overhead, disclosed</div><div class="ten">`;
   const ex = Math.round((o.expands_per_task || 0) * 100);
@@ -451,8 +451,8 @@ function ten(B, N) {
     `0<small>tokens · 0 model calls</small>`, `<p style="margin:0;color:var(--ink-2);font-size:13.5px">The summarizer is rule-based: it keeps ids, names, dates, statuses and totals and drops free text. No second model reads the tool output, so compression is free and cannot be hijacked by text hidden in the data.</p>`, chipsHTML(M.min + M.con));
   h += `<div></div></div><div class="grp">Statistics</div><div class="ten" style="grid-template-columns:minmax(0,1fr)">`;
   h += tile(10, "McNemar test, every head-to-head", "Exact paired test on the same 100 tasks: counts only the tasks where the two sides disagree",
-    (B.pairs || []).map(x => `<span style="font-size:22px">${SHORTN[x.vs]}: ${x.p < 0.001 ? "p &lt; 0.001" : "p = " + fmt(x.p, 2)}</span>`).join(`<small>·</small>`),
-    `<div style="max-width:620px">${mcnemar(B.pairs || [])}</div>`, chipsHTML(""), NS && N.pairs ? `<div class="nv-line"><b>NVIDIA Nemotron 3 Ultra</b>: ContextRelay vs full history, p = ${fmt((N.pairs.find(x => x.vs === "full") || {}).p, 2)}</div>` : "");
+    (B.pairs || []).filter(x => x.vs === base).map(x => `<span style="font-size:22px">${SHORTN[x.vs]}: ${x.p < 0.001 ? "p &lt; 0.001" : "p = " + fmt(x.p, 2)}</span>`).join(`<small>·</small>`),
+    `<div style="max-width:620px">${mcnemar((B.pairs || []).filter(x => x.vs === base))}</div>`, chipsHTML(""), NS && N.pairs ? `<div class="nv-line"><b>NVIDIA Nemotron 3 Ultra</b>: ContextRelay vs baseline, p = ${fmt((N.pairs.find(x => x.vs === "full") || {}).p, 2)}</div>` : "");
   $("#ten").innerHTML = h + "</div>";
 }
 
@@ -464,9 +464,9 @@ function render() {
   scorecard(B);
   ten(B, st.N);
   const short = m => (m || "").split("/").pop();
-  const bl = "Full history", ol = "ContextRelay";
+  const bl = "Baseline · Frontier", ol = "Frontier + ContextRelay";
   $("#setup").innerHTML = `<span>Model <b>${esc(short(b.model))}</b> on Fireworks, both sides</span><span><b>${Math.min(b.runs, o.runs)}</b> held-out test tasks</span>
-    <span>Baseline: <b>full history</b></span><span class="ours">Ours: <b>ContextRelay</b></span>${B.mock ? "<span><b>MOCK</b> data</span>" : ""}`;
+    <span>Baseline: <b>Baseline · Frontier</b> (Kimi K3, full history)</span><span class="ours">Ours: <b>Frontier + ContextRelay</b></span>${B.mock ? "<span><b>MOCK</b> data</span>" : ""}`;
   const fresh = 1 - o.fresh_per_task / b.fresh_per_task, C = st.C && st.C.ok ? st.C.summary : null, F = st.F;
   const fs = F ? forkStats(F) : null;
   $("#kpis").innerHTML = `
@@ -500,7 +500,7 @@ function render() {
     ["Tokens"], ["Tokens sent per task", b.tokens_per_task, o.tokens_per_task, kfmt, "lower"], ["Read fresh per task", b.fresh_per_task, o.fresh_per_task, kfmt, "lower"],
     ["Cached share", b.cached_share, o.cached_share, pct, "pts"], ["Peak prompt", b.peak_prompt, o.peak_prompt, kfmt, "lower"],
     ["Cost per 1,000 correct", b.cost_per_1000_correct, o.cost_per_1000_correct, money, "lower"], ["Expand calls per task", b.expands_per_task, o.expands_per_task, v => fmt(v, 2), null], ["Errors", b.errors, o.errors, v => fmt(v), null]];
-  let h = `<table class="res"><thead><tr><th>Metric</th><th>Full history</th><th>ContextRelay</th><th>Change</th></tr></thead><tbody>`;
+  let h = `<table class="res"><thead><tr><th>Metric</th><th>Baseline · Frontier</th><th>Frontier + ContextRelay</th><th>Change</th></tr></thead><tbody>`;
   rows.forEach(r => {
     if (r.length === 1) { h += `<tr class="g"><td colspan="4">${r[0]}</td></tr>`; return; }
     const [n, bv, ov, f, dir] = r; let d = "", c = "";

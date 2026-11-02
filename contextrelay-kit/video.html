@@ -40,7 +40,8 @@ body { font-family: var(--f-body); color: var(--ink); }
 .why-r div { background: var(--panel); border: 2px solid var(--rule); border-radius: 18px; padding: 20px 24px; font-size: 25px; line-height: 1.35; color: var(--ink-2); display: grid; grid-template-columns: 64px 1fr; gap: 16px; align-items: center; }
 .why-r b { display: block; color: var(--ink); font: 700 27px var(--f-display); }
 .why-r .ic { width: 64px; height: 64px; border-radius: 16px; display: grid; place-items: center; font: 800 26px var(--f-mono); color: #fff; }
-.pitch-q { position: absolute; left: 110px; right: 110px; top: 120px; font: 800 68px/1.08 var(--f-display); text-align: center; text-wrap: balance; }
+.pitch-k { position: absolute; left: 110px; right: 110px; top: 90px; text-align: center; font: 700 26px var(--f-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--fresh); }
+.pitch-q { position: absolute; left: 110px; right: 110px; top: 150px; font: 800 68px/1.08 var(--f-display); text-align: center; text-wrap: balance; }
 .pitch-q em { font-style: normal; color: var(--crimson-ink); }
 .pitch-cards { position: absolute; left: 110px; right: 110px; top: 360px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
 .pitch-cards div { background: #171717; border: 2px solid var(--c); border-radius: 20px; padding: 30px 30px 28px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 0 40px color-mix(in srgb, var(--c) 25%, transparent); opacity: 0; }
@@ -54,7 +55,7 @@ body { font-family: var(--f-body); color: var(--ink); }
 .m10-leg { position: absolute; right: 110px; top: 196px; display: flex; gap: 22px; font: 600 18px var(--f-mono); color: var(--ink-2); }
 .m10-leg i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 8px; vertical-align: -1px; }
 .m10 { position: absolute; left: 80px; right: 80px; top: 250px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
-.m10 .t { background: #171717; border: 2px solid #2e2e2e; border-radius: 16px; padding: 14px 16px; height: 300px; display: flex; flex-direction: column; gap: 6px; opacity: 0; }
+.m10 .t { background: #171717; border: 2px solid #2e2e2e; border-radius: 16px; padding: 14px 16px; height: 304px; display: flex; flex-direction: column; gap: 6px; opacity: 0; }
 .m10 .t.cur { border-color: var(--crimson-ink); box-shadow: 0 0 34px rgba(217,66,63,.35); }
 .m10 .t.star { background: linear-gradient(160deg, rgba(163,28,27,.28), #171717 70%); }
 .m10 .hd { display: flex; gap: 10px; align-items: center; }
@@ -65,6 +66,20 @@ body { font-family: var(--f-body); color: var(--ink); }
 .m10 .br { display: grid; grid-template-columns: 1fr 74px; gap: 4px 8px; align-items: center; font: 600 14px var(--f-mono); color: var(--ink); }
 .m10 .br .tr { height: 12px; background: #262626; border-radius: 4px; overflow: hidden; }
 .m10 .br .tr i { display: block; height: 100%; border-radius: 4px; }
+.m10 .bgr { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.m10 .dl { font: 800 15px var(--f-mono); padding: 5px 10px; border-radius: 999px; background: #262626; color: var(--ink-2); }
+.m10 .dl.g { background: rgba(76,192,122,.18); color: var(--good); box-shadow: 0 0 0 1px rgba(76,192,122,.5); }
+.vs2 { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.vs2 .lb { display: flex; justify-content: space-between; gap: 6px; font: 600 13px var(--f-mono); color: var(--ink-2); margin-bottom: 4px; }
+.vs2 .lb b { color: var(--ink); font-size: 16px; }
+.vs2 .tr { height: 20px; background: #232323; border-radius: 7px; overflow: hidden; box-shadow: inset 0 0 0 1px #2e2e2e; }
+.vs2 .tr i { display: block; height: 100%; border-radius: 7px; }
+.vs2 .r.rb .tr i { background: linear-gradient(90deg, #2f6db5, var(--base)); }
+.vs2 .r.ro .tr i { background: linear-gradient(90deg, #A31C1B, var(--ours)); box-shadow: 0 0 16px rgba(217,66,63,.6); }
+.vs2 .r.ro .lb span { color: var(--ink); }
+.mc2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mc2 div { background: #232323; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.mc2 span { font: 600 12px var(--f-mono); color: var(--ink-3); } .mc2 b { font: 800 20px var(--f-display); color: var(--ink); }
 .m10 .why { margin-top: auto; font: 600 16px/1.3 var(--f-body); color: var(--ink-2); border-top: 1px dashed #333; padding-top: 8px; }
 .m10 .mc { font: 600 15px/1.45 var(--f-mono); color: var(--ink); }
 .m10 .mc b { color: var(--good); }
@@ -172,7 +187,8 @@ svg.dg { position: absolute; overflow: visible; }
   <section class="scene" id="s0"><div class="t"><h1 id="title"></h1><p>presents</p><p style="font:800 64px var(--f-display);color:var(--crimson-ink);letter-spacing:0;text-transform:none;margin-top:6px">ContextRelay</p><p style="margin-top:6px">a context harness for AI agents</p><p style="margin-top:18px;letter-spacing:.12em"><span style="color:var(--fresh)">context minimization</span> · <span style="color:var(--crimson-ink)">contamination shield</span> · <span style="color:var(--fork)">context branching</span></p></div></section>
 
   <section class="scene" id="sp">
-    <div class="pitch-q" id="pq">Is your company paying for the <em>same tokens</em> again and again?</div>
+    <div class="pitch-k" id="pk">The hottest topic in every company, in every domain</div>
+    <div class="pitch-q" id="pq"><em>Token usage.</em> Agents pay for the same tokens again and again.</div>
     <div class="pitch-cards" id="pc">
       <div style="--c:var(--fresh)"><span>Need fewer tokens and a lower bill?</span><b>① Context Minimization</b><i>raw data out of the prompt, cache stays warm</i></div>
       <div style="--c:var(--crimson-ink)"><span>Worried about prompt injection?</span><b>② Contamination Shield</b><i>hidden instructions never reach the model</i></div>
@@ -232,8 +248,8 @@ svg.dg { position: absolute; overflow: visible; }
   </section>
 
   <section class="scene" id="sm">
-    <div class="head"><div class="kick">Level 6 · the 10 metrics</div><h2>100 held-out tasks. Kimi K3 on Fireworks.</h2></div>
-    <div class="m10-leg"><span><i style="background:var(--base)"></i>full history</span><span><i style="background:#8E8E8E"></i>truncation</span><span><i style="background:var(--ours)"></i>ContextRelay</span></div>
+    <div class="head"><div class="kick">Level 6 · the 10 metrics</div><h2>Baseline vs <em>ContextRelay</em>. 100 held-out tasks.</h2></div>
+    <div class="m10-leg"><span><i style="background:var(--base)"></i>Baseline · Frontier</span><span><i style="background:var(--ours)"></i>Frontier + ContextRelay</span></div>
     <div class="m10" id="m10"></div>
     <div class="m10b" id="m10b">
       <div><b style="color:var(--crimson-ink)">Contamination shield</b><span>injected instruction reached the model</span><em>20 of 20 → 0 of 20</em></div>
@@ -275,7 +291,7 @@ const pctLess = (a, b) => Math.round((1 - b / a) * 100);
 const BNAMES = ["Liam Kowalski", "Lena Berg", "Lily Tanaka", "Liam Rossi", "Liam Costa"];
 const SC = [
   { id: "s0", a: 0, b: 3, lv: 0, sub: "Silicon Squad presents ContextRelay." },
-  { id: "sp", a: 3, b: 10, lv: 0, sub: "Is your company paying for the same tokens again and again? ContextRelay is one harness for any agent." },
+  { id: "sp", a: 3, b: 10, lv: 0, sub: "The hottest topic in every company, in every domain: token usage. ContextRelay is one harness that cuts it." },
   { id: "s1", a: 10, b: 20, lv: 1, name: "The problem", sub: "AI agents re-read everything. Every tool result is pasted in whole, and the agent re-reads it all before every move." },
   { id: "sw", a: 20, b: 29, lv: 2, name: "The test", sub: "Our test question: five customers, ten lookups, big JSON and free-text fields. Everything that makes agent memory blow up." },
   { id: "s2", a: 29, b: 39, lv: 3, name: "Baseline run", sub: `First, Kimi K3 on Fireworks, used the normal way. ${F.calls.length} model calls, and the prompt grows to ${fmt(fPeak)} tokens.` },
@@ -348,6 +364,7 @@ tb.innerHTML = `<div style="height:40px;background:#3a4150;border-radius:6px;dis
   F.tools.map((x, i) => `<div data-i="${i}" style="height:${Math.max(16, x.raw / fPeak * 540)}px;background:var(--raw);border-radius:6px;opacity:0;display:flex;align-items:center;padding:0 12px;gap:10px;font:600 15px var(--f-mono);color:#1a1209;flex:none">${esc(x.name)} · ${fmt(x.raw)} tok${i === 6 ? ` <span style="background:var(--bad);color:#fff;padding:2px 8px;border-radius:5px">hidden instruction</span>` : ""}</div>`).join("");
 const tblocks = [...tb.querySelectorAll("[data-i]")];
 function sp(t) {
+  const k = ease(seg(t, 0, .5)); $("#pk").style.opacity = k; $("#pk").style.transform = `scale(${1.25 - .25 * k})`;
   const q = ease(seg(t, .1, .8)); $("#pq").style.opacity = q; $("#pq").style.transform = `translateY(${(1 - q) * 30}px)`;
   [...$("#pc").children].forEach((el, i) => { const p = ease(seg(t, 1.2 + i * .7, 1.9 + i * .7)); el.style.opacity = p; el.style.transform = `translateY(${(1 - p) * 50}px) scale(${.9 + .1 * p})`; });
   $("#pa").style.opacity = ease(seg(t, 3.9, 4.6));
@@ -510,14 +527,15 @@ function s7(t) {
   mcards.forEach((el, i) => { const m = MET[i], p = ease(seg(T, m.at, m.at + .8)), q = ease(seg(T, m.at + .3, m.at + 1.6)); el.style.opacity = p; el.style.transform = `translateY(${(1 - p) * 24}px)`;
     const mx = Math.max(m.b, m.o) || 1, bars = el.querySelectorAll(".tr i"); bars[0].style.width = (m.b / mx * 100 * q) + "%"; bars[1].style.width = (m.o / mx * 100 * q) + "%"; });
 }
-const M10 = [{"n": "1", "h": "Pass rate", "sub": "SQL-graded · 95% CI", "big": "95%", "bars": [[0.98, "98%"], [0.44, "44%"], [0.95, "95%"]], "why": "Savings only count if answers stay right.", "vo": "One. Pass rate: 95 percent, tied with 98."}, {"n": "2", "h": "Heavy vs light tasks", "sub": "heavy = biggest 50 prompts", "big": "90%", "bars": [[0.96, "96%"], [0.36, "36%"], [0.9, "90%"]], "why": "Heavy tasks are where context bloats.", "vo": "Two. Heavy tasks: 90. Truncation: 36."}, {"n": "3", "h": "Light tasks (control)", "sub": "little bloat", "big": "100%", "bars": [[1, "100%"], [0.52, "52%"], [1, "100%"]], "why": "Proves the harness does no harm.", "vo": "Three. Control: 100 percent both. No harm."}, {"n": "4", "h": "Tokens per task", "sub": "input per call 1,561 → 1,111", "big": "−23%", "bars": [[8415, "8,415"], [15110, "15.1k"], [6494, "6,494"]], "why": "Every re-read token is billed.", "vo": "Four. Tokens per task: down 23 percent."}, {"n": "5", "h": "Time to first token", "sub": "median per call", "big": "1.56 s", "bars": [[1.49, "1.49 s"], [1.61, "1.61 s"], [1.56, "1.56 s"]], "why": "The wait before the first word.", "vo": "Five. Time to first token: about equal."}, {"n": "6", "h": "Latency per task", "sub": "median, question to answer", "big": "12.3 s", "bars": [[11.6, "11.6 s"], [19.3, "19.3 s"], [12.3, "12.3 s"]], "why": "The whole task, tools included.", "vo": "Six. Latency: 12 seconds. Truncation: 19."}, {"n": "7", "h": "Cost per 1,000 correct", "sub": "main metric · cached rate", "big": "−24%", "bars": [[5.59, "$5.59"], [29.08, "$29.08"], [4.22, "$4.22"]], "why": "The price of a right answer.", "vo": "Seven. Main metric: cost per correct, down 24 percent.", "star": 1}, {"n": "8", "h": "Expand calls per task", "sub": "overhead, disclosed", "big": "0.34", "bars": [[0, "0"], [0, "0"], [0.34, "0.34"]], "why": "The price of compression.", "vo": "Eight. Overhead: 0.34 expand calls per task."}, {"n": "9", "h": "Extractor tokens", "sub": "summaries are rule-based", "big": "0", "bars": null, "why": "No extra model reads the data.", "vo": "Nine. Extractor tokens: zero. Rules, not models."}, {"n": "10", "h": "McNemar test", "sub": "paired, exact", "big": "p = 0.45", "bars": null, "mc": [["vs full history", "p = 0.45 · tie"], ["vs truncation", "p < 0.001 · ours wins"]], "why": "Is the difference real, or luck?", "vo": "Ten. McNemar: tied with full, beats truncation."}];
-const M10C = ["var(--base)", "#8E8E8E", "var(--ours)"];
+const M10 = [{"n": "1", "h": "Pass rate", "sub": "SQL-graded · 95% CI", "big": "95%", "bars": [[0.98, "98%"], [0.95, "95%"]], "why": "Savings only count if answers stay right.", "vo": "One. Pass rate: 95 versus 98. Statistically tied.", "d": "−3 pts · tied", "good": 0}, {"n": "2", "h": "Heavy vs light tasks", "sub": "heavy = the 50 biggest prompts", "big": "90%", "bars": [[0.96, "96%"], [0.9, "90%"]], "why": "Heavy tasks are where context bloats.", "vo": "Two. Heavy tasks: 90 versus 96.", "d": "heavy tasks", "good": 0}, {"n": "3", "h": "Light tasks (control)", "sub": "little bloat", "big": "100%", "bars": [[1, "100%"], [1, "100%"]], "why": "Proves the harness does no harm.", "vo": "Three. Control: 100 percent both. No harm.", "d": "no harm", "good": 1}, {"n": "4", "h": "Tokens per task", "sub": "input per call 1,561 → 1,111", "big": "−23%", "bars": [[8415, "8,415"], [6494, "6,494"]], "why": "Every re-read token is billed.", "vo": "Four. Tokens per task: down 23 percent.", "d": "−23%", "good": 1}, {"n": "5", "h": "Time to first token", "sub": "median per call", "big": "1.56 s", "bars": [[1.49, "1.49 s"], [1.56, "1.56 s"]], "why": "The wait before the first word.", "vo": "Five. Time to first token: about equal.", "d": "about equal", "good": 0}, {"n": "6", "h": "Latency per task", "sub": "median, question to answer", "big": "12.3 s", "bars": [[11.6, "11.6 s"], [12.3, "12.3 s"]], "why": "The whole task, tools included.", "vo": "Six. Latency per task: about equal.", "d": "about equal", "good": 0}, {"n": "7", "h": "Cost per 1,000 correct", "sub": "main metric · cached rate", "big": "−24%", "bars": [[5.59, "$5.59"], [4.22, "$4.22"]], "why": "The price of a right answer.", "vo": "Seven. Main metric: cost per correct, down 24 percent.", "star": 1, "d": "−24%", "good": 1}, {"n": "8", "h": "Expand calls per task", "sub": "overhead, disclosed", "big": "0.34", "bars": [[0, "0"], [0.34, "0.34"]], "why": "The price of compression.", "vo": "Eight. Overhead: 0.34 expand calls per task.", "d": "small overhead", "good": 0}, {"n": "9", "h": "Extractor tokens", "sub": "summaries are rule-based", "big": "0", "bars": null, "why": "No extra model reads the data.", "vo": "Nine. Extractor tokens: zero. Rules, not models.", "d": "free", "good": 1}, {"n": "10", "h": "McNemar test", "sub": "paired, exact", "big": "p = 0.45", "bars": null, "mc": [["disagreements", "5 vs 2 tasks"], ["exact McNemar", "p = 0.45"]], "why": "Is the difference real, or luck?", "vo": "Ten. McNemar: no significant difference in accuracy.", "d": "no significant difference", "good": 0}];
+const M10C = ["var(--base)", "var(--ours)"], M10L = ["Baseline · Frontier", "Frontier + ContextRelay"];
 $("#m10").innerHTML = M10.map(m => {
   let body = "";
-  if (m.bars) { const mx = Math.max(...m.bars.map(b => b[0])) || 1; body = `<div class="br">${m.bars.map((b, i) => `<div class="tr"><i data-w="${b[0] / mx * 100}" style="width:0;background:${M10C[i]}"></i></div><span>${b[1]}</span>`).join("")}</div>`; }
-  else if (m.mc) body = `<div class="mc">${m.mc.map(x => `${x[0]}<br><b>${x[1]}</b>`).join("<br>")}</div>`;
-  else body = `<div class="mc">0 tokens · 0 model calls</div>`;
-  return `<div class="t${m.star ? " star" : ""}"><div class="hd"><span class="no">${m.n}</span><h4>${m.h}</h4></div><div class="sb">${m.sub}</div><div class="bg">${m.big}</div>${body}<div class="why">Why: ${m.why}</div></div>`;
+  if (m.bars) { const mx = Math.max(...m.bars.map(b => b[0])) || 1;
+    body = `<div class="vs2">${m.bars.map((b, i) => `<div class="r ${i ? "ro" : "rb"}"><div class="lb"><span>${M10L[i]}</span><b>${b[1]}</b></div><div class="tr"><i data-w="${Math.max(b[0] / mx * 100, b[0] ? 3 : 0)}" style="width:0"></i></div></div>`).join("")}</div>`; }
+  else if (m.mc) body = `<div class="vs2 mc2">${m.mc.map(x => `<div><span>${x[0]}</span><b>${x[1]}</b></div>`).join("")}</div>`;
+  else body = `<div class="vs2 mc2"><div><span>tokens spent</span><b>0</b></div><div><span>model calls</span><b>0</b></div></div>`;
+  return `<div class="t${m.star ? " star" : ""}"><div class="hd"><span class="no">${m.n}</span><h4>${m.h}</h4></div><div class="sb">${m.sub}</div><div class="bgr"><span class="bg">${m.big}</span><span class="dl ${m.good ? "g" : "n"}">${m.d}</span></div>${body}<div class="why">Why: ${m.why}</div></div>`;
 }).join("");
 const M10_T0 = 1.6, M10_DT = 3.0;   // seconds into the scene for tile 1, seconds per tile
 { const sm = SC.find(x => x.id === "sm");
