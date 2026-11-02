@@ -13,7 +13,7 @@
 :root {
   --bg: #06110C; --panel: #171717; --panel-2: #212121; --rule: #2e2e2e;
   --ink: #EDEBE6; --ink-2: #B9BBB5; --ink-3: #868B86;
-  --crimson: #A31C1B; --crimson-ink: #D9423F; --base: #4A8FE0; --fresh: #F0A04B; --fork: #9C8CF0;
+  --crimson: #A31C1B; --crimson-ink: #D9423F; --base: #4A8FE0; --fresh: #F0A04B; --ours: #D9423F; --fork: #9C8CF0;
   --cached: #2FBF86; --raw: #F0A04B; --good: #4CC07A; --bad: #FF5FA2;
   --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
@@ -51,6 +51,26 @@ body { font-family: var(--f-body); color: var(--ink); }
 .pitch-a b { color: var(--crimson-ink); }
 .pitch-uses { position: absolute; left: 110px; right: 110px; top: 820px; display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; opacity: 0; }
 .pitch-uses span { font: 600 22px var(--f-mono); padding: 10px 18px; border-radius: 999px; border: 1px solid #3a3a3a; color: var(--ink); background: #171717; }
+.m10-leg { position: absolute; right: 110px; top: 196px; display: flex; gap: 22px; font: 600 18px var(--f-mono); color: var(--ink-2); }
+.m10-leg i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 8px; vertical-align: -1px; }
+.m10 { position: absolute; left: 80px; right: 80px; top: 250px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+.m10 .t { background: #171717; border: 2px solid #2e2e2e; border-radius: 16px; padding: 14px 16px; height: 300px; display: flex; flex-direction: column; gap: 6px; opacity: 0; }
+.m10 .t.cur { border-color: var(--crimson-ink); box-shadow: 0 0 34px rgba(217,66,63,.35); }
+.m10 .t.star { background: linear-gradient(160deg, rgba(163,28,27,.28), #171717 70%); }
+.m10 .hd { display: flex; gap: 10px; align-items: center; }
+.m10 .no { width: 34px; height: 34px; border-radius: 9px; background: var(--crimson); color: #fff; display: grid; place-items: center; font: 800 17px var(--f-mono); flex: none; }
+.m10 h4 { margin: 0; font: 800 21px/1.1 var(--f-display); }
+.m10 .sb { font: 500 14px var(--f-mono); color: var(--ink-3); }
+.m10 .bg { font: 800 40px/1 var(--f-display); color: var(--ink); margin: 2px 0; }
+.m10 .br { display: grid; grid-template-columns: 1fr 74px; gap: 4px 8px; align-items: center; font: 600 14px var(--f-mono); color: var(--ink); }
+.m10 .br .tr { height: 12px; background: #262626; border-radius: 4px; overflow: hidden; }
+.m10 .br .tr i { display: block; height: 100%; border-radius: 4px; }
+.m10 .why { margin-top: auto; font: 600 16px/1.3 var(--f-body); color: var(--ink-2); border-top: 1px dashed #333; padding-top: 8px; }
+.m10 .mc { font: 600 15px/1.45 var(--f-mono); color: var(--ink); }
+.m10 .mc b { color: var(--good); }
+.m10b { position: absolute; left: 80px; right: 80px; top: 886px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; opacity: 0; }
+.m10b div { background: #171717; border: 2px solid #2e2e2e; border-radius: 14px; padding: 12px 18px; display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+.m10b b { font: 800 22px var(--f-display); } .m10b span { font: 500 16px var(--f-body); color: var(--ink-2); } .m10b em { font: 800 24px var(--f-mono); font-style: normal; margin-left: auto; }
 .why-b { position: absolute; left: 110px; top: 720px; width: 900px; font: 700 30px/1.35 var(--f-display); color: var(--ink); }
 .why-b em { font-style: normal; color: var(--crimson-ink); }
 .plug { position: absolute; left: 110px; top: 905px; display: flex; gap: 12px; }
@@ -211,6 +231,16 @@ svg.dg { position: absolute; overflow: visible; }
     <div class="mgrid" id="mgrid"></div>
   </section>
 
+  <section class="scene" id="sm">
+    <div class="head"><div class="kick">Level 6 · the 10 metrics</div><h2>100 held-out tasks. Kimi K3 on Fireworks.</h2></div>
+    <div class="m10-leg"><span><i style="background:var(--base)"></i>full history</span><span><i style="background:#8E8E8E"></i>truncation</span><span><i style="background:var(--ours)"></i>ContextRelay</span></div>
+    <div class="m10" id="m10"></div>
+    <div class="m10b" id="m10b">
+      <div><b style="color:var(--crimson-ink)">Contamination shield</b><span>injected instruction reached the model</span><em>20 of 20 → 0 of 20</em></div>
+      <div><b style="color:#8FD14F">NVIDIA Nemotron 3 Ultra</b><span>same 100 tasks on Fireworks</span><em>98% = 98% · peak prompt −30%</em></div>
+    </div>
+  </section>
+
   <section class="scene" id="s8"><div class="t"><h1>ContextRelay</h1><div class="tl">The context harness for AI agents: <em>relay</em>, <em>branch</em>, <em>shield</em>.</div><div class="tl" style="font-size:30px;margin-top:10px">Smaller context · no contamination · parallel lookups</div><p>Silicon Squad · built on Fireworks</p></div></section>
 
   <div id="hud"><div class="lv" id="hudLv"></div><div class="pips" id="hudPips"></div></div>
@@ -242,21 +272,19 @@ const rRawStore = R.tools.reduce((a, t) => a + (t.raw || 0), 0) + R.branches.red
 const pctLess = (a, b) => Math.round((1 - b / a) * 100);
 
 /* ---------- scenes ---------- */
+const BNAMES = ["Liam Kowalski", "Lena Berg", "Lily Tanaka", "Liam Rossi", "Liam Costa"];
 const SC = [
-  { id: "s0", a: 0, b: 3, sub: "", lv: 0 },
-  { id: "sp", a: 3, b: 10, lv: 0, sub: "If your company runs AI agents, you are paying for the same tokens again and again. ContextRelay is one harness that fixes it, for any agent that works with context." },
-  { id: "s1", a: 10, b: 20, lv: 1, name: "The problem", sub: "An AI agent works like a detective with one notebook. Every clue it fetches is pasted in whole, and it re-reads the entire notebook before every move." },
-  { id: "sw", a: 20, b: 29, lv: 2, name: "The test", sub: "Our test: a real support question about five customers. Ten lookups, big JSON, independent steps and free-text fields: everything that makes agent memory blow up." },
-  { id: "s2", a: 29, b: 39, lv: 3, name: "Baseline run", sub: `First, a frontier model used the normal way: Kimi K3 on Fireworks. ${F.calls.length} model calls, and by the end it re-reads ${kfmt(fPeak)} tokens on every call.` },
-  { id: "s3", a: 39, b: 51, lv: 3, name: "Baseline run", sub: "Inside the baseline: the whole conversation goes to the model, the model calls a tool, and the raw JSON is pasted back in full. The notebook only grows." },
-  { id: "s4", a: 51, b: 63, lv: 4, name: "Power-up", sub: "ContextRelay is a harness you plug in between the agent and the model. It relays context: raw data to a ref store, a short summary in the notebook, branches for parallel lookups, and a shield against contamination." },
-  { id: "s5", a: 63, b: 68, lv: 5, name: "Same test", sub: "Same model, same tools, same question. Only the harness changes." },
-  { id: "s6", a: 68, b: 80, lv: 5, name: "Same test", sub: `Raw orders go to the ref store. Five lookups run as parallel branches and send back one line each. The notebook peaks at ${kfmt(rPeak)} tokens instead of ${kfmt(fPeak)}, with the same correct answer.` },
-  { id: "s7", a: 80, b: 106, lv: 6, name: "Scoreboard", sub: [[80, 86, "One run could be luck, so we ran 100 held-out tasks from our SQL-graded shop benchmark, with the same model on both sides."],
-    [86, 94, `ContextRelay reads ${pctLess(B.fresh[0], B.fresh[1])}% fewer fresh tokens, with a ${pctLess(B.peak[0], B.peak[1])}% smaller peak prompt and ${pctLess(B.cpc[0], B.cpc[1])}% lower cost per correct answer.`],
-    [94, 100, `We planted a hidden instruction in the data: it reached the model in ${CT.reached[0]} of ${CT.tasks} tasks with full history, and in ${CT.reached[1]} with ContextRelay.`],
-    [100, 106, `Accuracy held: ${fmt(B.acc[1] * 100)}% vs ${fmt(B.acc[0] * 100)}%, no significant difference.`]] },
-  { id: "s8", a: 106, b: 112, lv: 7, name: "", sub: "ContextRelay: a plug-in harness for smaller, cleaner, parallel context. Today a shop; tomorrow any agent." },
+  { id: "s0", a: 0, b: 3, lv: 0, sub: "Silicon Squad presents ContextRelay." },
+  { id: "sp", a: 3, b: 10, lv: 0, sub: "Is your company paying for the same tokens again and again? ContextRelay is one harness for any agent." },
+  { id: "s1", a: 10, b: 20, lv: 1, name: "The problem", sub: "AI agents re-read everything. Every tool result is pasted in whole, and the agent re-reads it all before every move." },
+  { id: "sw", a: 20, b: 29, lv: 2, name: "The test", sub: "Our test question: five customers, ten lookups, big JSON and free-text fields. Everything that makes agent memory blow up." },
+  { id: "s2", a: 29, b: 39, lv: 3, name: "Baseline run", sub: `First, Kimi K3 on Fireworks, used the normal way. ${F.calls.length} model calls, and the prompt grows to ${fmt(fPeak)} tokens.` },
+  { id: "s3", a: 39, b: 51, lv: 3, name: "Baseline run", sub: "Inside the baseline, every raw result is pasted back in full. The conversation only grows, and you pay for it on every call." },
+  { id: "s4", a: 51, b: 63, lv: 4, name: "Power-up", sub: "Power-up: the ContextRelay harness. Context minimization, nothing lost with expand, context branching, and a contamination shield." },
+  { id: "s5", a: 63, b: 68, lv: 5, name: "Same test", sub: "Same model. Same tools. Same question." },
+  { id: "s6", a: 68, b: 80, lv: 5, name: "Same test", sub: `Raw data goes to the ref store. Each customer gets its own parallel branch and sends back one line. Biggest prompt: ${fmt(rPeak)} instead of ${fmt(fPeak)}.` },
+  { id: "sm", a: 80, b: 116, lv: 6, name: "10 metrics", sub: [] },
+  { id: "s8", a: 116, b: 119.5, lv: 7, name: "", sub: "ContextRelay: read less, read cleaner, work in parallel." },
 ];
 const END = SC[SC.length - 1].b;
 
@@ -394,7 +422,7 @@ function diagram(svg, mode) {
     mk("rect", { x: 6, y: 316, width: 308, height: 188, rx: 22, class: "fw" }, svg);
     mk("text", { x: 330, y: 312, class: "fwl" }, svg).textContent = "NO RAW JSON PAST THIS LINE";
     n.store.g.remove(); node("store", 420, 505, 280, 84, "Ref store", "raw kept outside", "ours");
-    for (let i = 0; i < 5; i++) node("b" + i, 20 + i * 232, 610, 212, 88, `Branch ${i + 1}`, "from cached prefix", "br");
+    for (let i = 0; i < 5; i++) node("b" + i, 20 + i * 232, 610, 212, 88, BNAMES[i], "branch " + (i + 1) + " · cached prefix", "br");
   }
   const fillG = mk("g", {}, svg);
   const dots = mk("g", {}, svg);
@@ -453,7 +481,7 @@ function s6(t) {
   const forkAt = 3.2, fk = seg(t, forkAt, forkAt + 4);
   if (t < forkAt) { stream(G3, "call", lt, .3, .5, "var(--ink)", 3); stream(G3, "query", lt, .35, .55, "var(--ink)", 3); stream(G3, "toRelay", lt, .5, .7, "var(--raw)", 4, 10); stream(G3, "store", lt, .7, .9, "var(--raw)", 3, 9); stream(G3, "summary", lt, .7, .92, "var(--crimson-ink)", 2, 8); }
   stream(G3, "fork", fk, 0, .35, "var(--fork)", 8, 8);
-  for (let i = 0; i < 5; i++) { const g = G3.n["b" + i]; const on = fk > .3 + i * .06 && fk < .95; g.g.style.filter = on ? "drop-shadow(0 0 12px var(--fork))" : "none"; g.st.textContent = fk >= .9 && R.branches[i] ? "✓ " + (R.branches[i].answer || "done") : fk > .3 + i * .06 ? `reads ${kfmt(R.branches[i] ? R.branches[i].raw || 0 : 0)} raw` : "from cached prefix"; }
+  for (let i = 0; i < 5; i++) { const g = G3.n["b" + i]; const on = fk > .3 + i * .06 && fk < .95; g.g.style.filter = on ? "drop-shadow(0 0 12px var(--fork))" : "none"; g.st.textContent = fk >= .9 && R.branches[i] ? "✓ " + (R.branches[i].answer || "done") : fk > .3 + i * .06 ? `reads ${kfmt(R.branches[i] ? R.branches[i].raw || 0 : 0)} raw` : "branch " + (i + 1) + " · cached prefix"; }
   stream(G3, "join", fk, .7, 1, "var(--cached)", 5, 9);
   if (t > forkAt + 4) { stream(G3, "call", lt, .3, .5, "var(--ink)", 3); }
   fillCtx(G3, R.calls[k][0], fPeak, "var(--crimson-ink)", 40, 420, 240, 60);
@@ -482,8 +510,29 @@ function s7(t) {
   mcards.forEach((el, i) => { const m = MET[i], p = ease(seg(T, m.at, m.at + .8)), q = ease(seg(T, m.at + .3, m.at + 1.6)); el.style.opacity = p; el.style.transform = `translateY(${(1 - p) * 24}px)`;
     const mx = Math.max(m.b, m.o) || 1, bars = el.querySelectorAll(".tr i"); bars[0].style.width = (m.b / mx * 100 * q) + "%"; bars[1].style.width = (m.o / mx * 100 * q) + "%"; });
 }
+const M10 = [{"n": "1", "h": "Pass rate", "sub": "SQL-graded · 95% CI", "big": "95%", "bars": [[0.98, "98%"], [0.44, "44%"], [0.95, "95%"]], "why": "Savings only count if answers stay right.", "vo": "One. Pass rate: 95 percent, tied with 98."}, {"n": "2", "h": "Heavy vs light tasks", "sub": "heavy = biggest 50 prompts", "big": "90%", "bars": [[0.96, "96%"], [0.36, "36%"], [0.9, "90%"]], "why": "Heavy tasks are where context bloats.", "vo": "Two. Heavy tasks: 90. Truncation: 36."}, {"n": "3", "h": "Light tasks (control)", "sub": "little bloat", "big": "100%", "bars": [[1, "100%"], [0.52, "52%"], [1, "100%"]], "why": "Proves the harness does no harm.", "vo": "Three. Control: 100 percent both. No harm."}, {"n": "4", "h": "Tokens per task", "sub": "input per call 1,561 → 1,111", "big": "−23%", "bars": [[8415, "8,415"], [15110, "15.1k"], [6494, "6,494"]], "why": "Every re-read token is billed.", "vo": "Four. Tokens per task: down 23 percent."}, {"n": "5", "h": "Time to first token", "sub": "median per call", "big": "1.56 s", "bars": [[1.49, "1.49 s"], [1.61, "1.61 s"], [1.56, "1.56 s"]], "why": "The wait before the first word.", "vo": "Five. Time to first token: about equal."}, {"n": "6", "h": "Latency per task", "sub": "median, question to answer", "big": "12.3 s", "bars": [[11.6, "11.6 s"], [19.3, "19.3 s"], [12.3, "12.3 s"]], "why": "The whole task, tools included.", "vo": "Six. Latency: 12 seconds. Truncation: 19."}, {"n": "7", "h": "Cost per 1,000 correct", "sub": "main metric · cached rate", "big": "−24%", "bars": [[5.59, "$5.59"], [29.08, "$29.08"], [4.22, "$4.22"]], "why": "The price of a right answer.", "vo": "Seven. Main metric: cost per correct, down 24 percent.", "star": 1}, {"n": "8", "h": "Expand calls per task", "sub": "overhead, disclosed", "big": "0.34", "bars": [[0, "0"], [0, "0"], [0.34, "0.34"]], "why": "The price of compression.", "vo": "Eight. Overhead: 0.34 expand calls per task."}, {"n": "9", "h": "Extractor tokens", "sub": "summaries are rule-based", "big": "0", "bars": null, "why": "No extra model reads the data.", "vo": "Nine. Extractor tokens: zero. Rules, not models."}, {"n": "10", "h": "McNemar test", "sub": "paired, exact", "big": "p = 0.45", "bars": null, "mc": [["vs full history", "p = 0.45 · tie"], ["vs truncation", "p < 0.001 · ours wins"]], "why": "Is the difference real, or luck?", "vo": "Ten. McNemar: tied with full, beats truncation."}];
+const M10C = ["var(--base)", "#8E8E8E", "var(--ours)"];
+$("#m10").innerHTML = M10.map(m => {
+  let body = "";
+  if (m.bars) { const mx = Math.max(...m.bars.map(b => b[0])) || 1; body = `<div class="br">${m.bars.map((b, i) => `<div class="tr"><i data-w="${b[0] / mx * 100}" style="width:0;background:${M10C[i]}"></i></div><span>${b[1]}</span>`).join("")}</div>`; }
+  else if (m.mc) body = `<div class="mc">${m.mc.map(x => `${x[0]}<br><b>${x[1]}</b>`).join("<br>")}</div>`;
+  else body = `<div class="mc">0 tokens · 0 model calls</div>`;
+  return `<div class="t${m.star ? " star" : ""}"><div class="hd"><span class="no">${m.n}</span><h4>${m.h}</h4></div><div class="sb">${m.sub}</div><div class="bg">${m.big}</div>${body}<div class="why">Why: ${m.why}</div></div>`;
+}).join("");
+const M10_T0 = 1.6, M10_DT = 3.0;   // seconds into the scene for tile 1, seconds per tile
+{ const sm = SC.find(x => x.id === "sm");
+  sm.sub = [[sm.a, sm.a + M10_T0, "Now the 10 metrics, on 100 held-out tasks."],
+    ...M10.map((m, i) => [sm.a + M10_T0 + i * M10_DT, sm.a + M10_T0 + (i + 1) * M10_DT, m.vo]),
+    [sm.a + M10_T0 + 10 * M10_DT, sm.b, "Bonus: injections, 20 down to zero. Nemotron: same accuracy."]]; }
+function sm(t) {
+  [...$("#m10").children].forEach((el, i) => { const a = M10_T0 + i * M10_DT, p = ease(seg(t, a, a + .5)), q = ease(seg(t, a + .2, a + 1.2));
+    el.style.opacity = .12 + .88 * p; el.style.transform = `translateY(${(1 - p) * 30}px) scale(${.94 + .06 * p})`;
+    el.classList.toggle("cur", t >= a && t < a + M10_DT);
+    el.querySelectorAll(".tr i").forEach(b => b.style.width = (b.dataset.w * q) + "%"); });
+  const b = ease(seg(t, M10_T0 + 10 * M10_DT, M10_T0 + 10 * M10_DT + .6)); $("#m10b").style.opacity = b; $("#m10b").style.transform = `translateY(${(1 - b) * 20}px)`;
+}
 function s8(t) {}
-const DRAW = { s0, sp, s1, sw, s2, s3, s4, s5, s6, s7, s8 };
+const DRAW = { s0, sp, s1, sw, s2, s3, s4, s5, s6, s7, sm, s8 };
 
 /* ---------- clock ---------- */
 const stage = $("#stage");
