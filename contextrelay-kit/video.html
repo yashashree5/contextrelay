@@ -603,6 +603,7 @@ addEventListener("keydown", e => {
 });
 const qs = new URLSearchParams(location.search);
 if (qs.has("t")) { T = +qs.get("t") || 0; const g = $("#go"); if (g) g.remove(); $("#ctl").style.display = "none"; }
+if (qs.has("t")) window.__seek = x => { T = x; draw(); return END; };
 draw();
 })();
 </script>

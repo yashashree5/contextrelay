@@ -17,3 +17,4 @@ contextrelay-kit/shop.db
 ContextRelay_Handoff.md
 
 # NOTE: results/ is NOT ignored. Commit the real run as evidence; delete mock results before committing.
+*.mp4
