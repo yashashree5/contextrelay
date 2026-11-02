@@ -336,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
                 cands = [d for d in (ui, cli) if have(d)]
                 d = kimi if have(kimi) else max(cands, key=lambda d: os.path.getmtime(os.path.join(d, "results.jsonl"))) if cands else ui
             else:
-                d = {"cli": cli, "kimi": kimi}.get(src, ui)
+                d = {"cli": cli, "kimi": kimi, "nemotron": os.path.join(HERE, "results_nemotron"), "glm": ui}.get(src, ui)
             data = bench.compute(d, SETTINGS["prices"], model_prices=bench.load_model_prices(os.path.join(HERE, "model_prices.json")))
             data.update(source=os.path.basename(d), status=BENCH.status(),
                         test_tasks=len([t for t in TASKS if t["split"] == "test"]))
