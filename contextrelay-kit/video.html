@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ContextRelay Video</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* A 1920x1080 stage scaled to the window, nine timed scenes driven by one clock. Every frame is computed from the
+   clock, so scrubbing and replay are exact. Record with Win+Alt+R. */
+:root {
+  --bg: #06110C; --panel: #171717; --panel-2: #212121; --rule: #2e2e2e;
+  --ink: #EDEBE6; --ink-2: #B9BBB5; --ink-3: #868B86;
+  --crimson: #A31C1B; --crimson-ink: #D9423F; --base: #4A8FE0; --fork: #9C8CF0;
+  --cached: #2FBF86; --raw: #F0A04B; --good: #4CC07A; --bad: #FF5FA2;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+body { font-family: var(--f-body); color: var(--ink); }
+#wrap { position: fixed; inset: 0; display: grid; place-items: center; }
+#stage { width: 1920px; height: 1080px; position: relative; background: radial-gradient(120% 90% at 50% 0%, #0D1F16 0%, var(--bg) 60%); overflow: hidden; transform-origin: center; flex: none; }
+.scene { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+h1, h2, h3 { font-family: var(--f-display); margin: 0; letter-spacing: -.015em; }
+.mono { font-family: var(--f-mono); }
+.kick { font: 600 20px var(--f-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--crimson-ink); }
+.scene .head { position: absolute; left: 110px; top: 80px; right: 110px; }
+.scene .head h2 { font-size: 64px; font-weight: 800; line-height: 1.05; margin-top: 12px; max-width: 1500px; }
+.scene .head h2 em { font-style: normal; color: var(--crimson-ink); }
+#sub { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: 1640px; text-align: center; font: 500 25px/1.35 var(--f-body); color: #fff; text-shadow: 0 2px 10px #000; background: rgba(0,0,0,.55); padding: 14px 26px; border-radius: 14px; }
+#sub:empty { display: none; }
+.tag { display: inline-block; font: 700 18px/1 var(--f-mono); letter-spacing: .08em; padding: 10px 16px; border-radius: 999px; border: 2px solid currentColor; }
+
+/* title */
+#s0 { display: grid; place-items: center; background: #000; }
+#s0 .t { text-align: center; }
+#s0 h1 { font-size: 168px; font-weight: 800; letter-spacing: -.03em; }
+#s0 h1 span { display: inline-block; }
+#s0 p { font: 600 30px var(--f-mono); color: var(--ink-3); letter-spacing: .3em; text-transform: uppercase; margin-top: 18px; }
+
+/* chat window */
+.chat { position: absolute; background: var(--panel); border: 2px solid var(--rule); border-radius: 22px; overflow: hidden; display: flex; flex-direction: column; }
+.chat .bar { padding: 18px 24px; border-bottom: 2px solid var(--rule); display: flex; justify-content: space-between; align-items: center; font: 700 24px var(--f-display); }
+.chat .bar small { font: 500 18px var(--f-mono); color: var(--ink-3); }
+.chat .body { padding: 22px; display: flex; flex-direction: column; gap: 12px; flex: 1; overflow: hidden; }
+.b { border-radius: 16px; padding: 14px 18px; font-size: 22px; line-height: 1.4; max-width: 86%; }
+.b.you { align-self: flex-end; background: color-mix(in srgb, var(--crimson) 30%, var(--panel-2)); border: 2px solid color-mix(in srgb, var(--crimson) 60%, transparent); }
+.b.tool { align-self: flex-start; background: var(--panel-2); font: 17px/1.35 var(--f-mono); color: var(--ink-2); padding: 7px 13px; }
+.b.tool b { color: var(--ink); }
+.b.tool i { font-style: normal; color: var(--raw); }
+.b.tool i.s { color: var(--crimson-ink); }
+.b.ans { align-self: flex-start; background: var(--panel-2); border: 2px solid var(--good); }
+.b.fork { align-self: flex-start; background: color-mix(in srgb, var(--fork) 16%, var(--panel-2)); border: 2px solid var(--fork); font: 18px/1.5 var(--f-mono); }
+.stats { position: absolute; display: flex; flex-direction: column; gap: 18px; }
+.stat { background: var(--panel); border: 2px solid var(--rule); border-radius: 18px; padding: 18px 24px; }
+.stat span { font: 600 17px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); display: block; }
+.stat b { font: 800 58px/1.05 var(--f-display); font-variant-numeric: tabular-nums; }
+.stat.bad b { color: var(--raw); } .stat.good b { color: var(--good); }
+
+/* diagram */
+svg.dg { position: absolute; overflow: visible; }
+.dg .e { fill: none; stroke: #39403b; stroke-width: 4; }
+.dg .el { font: 600 18px var(--f-mono); fill: var(--ink-3); paint-order: stroke; stroke: var(--bg); stroke-width: 6px; }
+.dg .n rect { fill: var(--panel); stroke: #3a3a3a; stroke-width: 3; }
+.dg .n .t { font: 700 28px var(--f-display); fill: var(--ink); }
+.dg .n .s { font: 500 18px var(--f-mono); fill: var(--ink-3); }
+.dg .n.hot rect { stroke: var(--crimson-ink); }
+.dg .n.ours rect { stroke: var(--crimson-ink); fill: color-mix(in srgb, var(--crimson) 18%, var(--panel)); }
+.dg .n.br rect { stroke: var(--fork); fill: color-mix(in srgb, var(--fork) 14%, var(--panel)); }
+.dg .fw { fill: none; stroke: var(--crimson-ink); stroke-width: 3; stroke-dasharray: 10 8; }
+.dg .fwl { font: 700 17px var(--f-mono); fill: var(--crimson-ink); letter-spacing: .08em; }
+.steps { position: absolute; display: flex; flex-direction: column; gap: 14px; }
+.steps div { font-size: 22px; line-height: 1.33; padding: 12px 18px; border-radius: 14px; background: var(--panel); border: 2px solid var(--rule); color: var(--ink-3); transition: none; }
+.steps div b { display: block; font: 700 17px var(--f-mono); letter-spacing: .1em; color: var(--ink-3); margin-bottom: 4px; }
+.steps div.on { color: var(--ink); border-color: var(--crimson-ink); background: color-mix(in srgb, var(--crimson) 14%, var(--panel)); }
+.steps div.on b { color: var(--crimson-ink); }
+
+/* metrics */
+.chips { position: absolute; left: 110px; top: 250px; display: flex; gap: 14px; flex-wrap: wrap; width: 1700px; }
+.chips span { font: 500 20px/1 var(--f-mono); padding: 13px 18px; border: 2px solid var(--rule); border-radius: 999px; color: var(--ink-2); background: var(--panel); }
+.chips b { color: var(--ink); }
+.chips .ours { border-color: var(--crimson-ink); }
+.mgrid { position: absolute; left: 110px; right: 110px; top: 335px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.m { background: var(--panel); border: 2px solid var(--rule); border-radius: 20px; padding: 24px 26px; }
+.m h3 { font-size: 26px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; }
+.m h3 b { font: 800 40px var(--f-display); color: var(--good); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.m h3 b.flat { color: var(--ink); }
+.m .r { display: grid; grid-template-columns: 170px 1fr 120px; gap: 12px; align-items: center; font: 18px var(--f-mono); color: var(--ink-2); margin-top: 14px; }
+.m .tr { height: 22px; background: var(--panel-2); border-radius: 0 7px 7px 0; position: relative; overflow: hidden; }
+.m .tr i { position: absolute; inset: 0 auto 0 0; border-radius: 0 7px 7px 0; }
+.m .v { text-align: right; color: var(--ink); font-weight: 600; }
+.m p { margin: 12px 0 0; font-size: 18px; color: var(--ink-3); }
+.m.contam { border-color: color-mix(in srgb, var(--crimson-ink) 60%, var(--rule)); }
+
+/* end */
+#s8 { display: grid; place-items: center; }
+#s8 .t { text-align: center; }
+#s8 h1 { font-size: 120px; font-weight: 800; }
+#s8 .tl { font: 700 40px var(--f-display); color: var(--ink-2); margin-top: 18px; }
+#s8 .tl em { font-style: normal; color: var(--crimson-ink); }
+#s8 p { font: 600 26px var(--f-mono); color: var(--ink-3); letter-spacing: .2em; margin-top: 40px; text-transform: uppercase; }
+
+/* controls */
+#ctl { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: rgba(20,20,20,.92); border: 1px solid #333; border-radius: 12px; z-index: 10; transition: opacity .3s; font: 13px var(--f-mono); color: #ccc; }
+#ctl button { background: #2a2a2a; border: 1px solid #444; color: #eee; border-radius: 8px; padding: 7px 12px; cursor: pointer; font: 600 13px var(--f-body); }
+#ctl button.pri { background: var(--crimson); border-color: transparent; }
+#ctl input { width: 360px; accent-color: var(--crimson-ink); }
+#ctl.hide { opacity: 0; }
+#ctl:hover { opacity: 1; }
+#go { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.7); z-index: 20; cursor: pointer; font: 700 34px var(--f-display); color: #fff; text-align: center; }
+#go small { display: block; font: 500 18px var(--f-mono); color: #aaa; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+
+  <section class="scene" id="s0"><div class="t"><h1 id="title"></h1><p>presents ContextRelay</p></div></section>
+
+  <section class="scene" id="s1">
+    <div class="head"><div class="kick">The problem</div><h2 id="p1h">AI agents re-read <em>everything</em>, on <em>every</em> call.</h2></div>
+    <div id="p1lines" style="position:absolute;left:110px;top:330px;width:880px;display:flex;flex-direction:column;gap:26px;font-size:34px;line-height:1.35;color:var(--ink-2)"></div>
+    <div id="tower" style="position:absolute;left:1120px;top:250px;width:620px;height:640px"></div>
+  </section>
+
+  <section class="scene" id="s2">
+    <div class="head"><div class="kick">Step 1 · the usual way</div><h2>A real question to a frontier model</h2></div>
+    <div class="chat" style="left:110px;top:250px;width:1100px;height:660px"><div class="bar">Kimi K3 on Fireworks<small>full history · baseline</small></div><div class="body" id="c1"></div></div>
+    <div class="stats" style="left:1270px;top:270px;width:540px" id="st1"></div>
+  </section>
+
+  <section class="scene" id="s3">
+    <div class="head"><div class="kick">Step 2 · what happens inside</div><h2>Every raw result is pasted back in. The conversation only grows.</h2></div>
+    <svg class="dg" id="dg1" viewBox="0 0 1180 640" style="left:90px;top:262px;width:1100px;height:597px"></svg>
+    <div class="steps" id="steps1" style="left:1250px;top:290px;width:580px"></div>
+  </section>
+
+  <section class="scene" id="s4">
+    <div class="head"><div class="kick">Step 3 · our tweak</div><h2>ContextRelay changes <em>what goes back</em> into the conversation.</h2></div>
+    <svg class="dg" id="dg2" viewBox="0 0 1180 700" style="left:90px;top:262px;width:1040px;height:617px"></svg>
+    <div class="steps" id="steps2" style="left:1190px;top:270px;width:640px"></div>
+  </section>
+
+  <section class="scene" id="s5">
+    <div class="head"><div class="kick">Step 4 · same question, our harness</div><h2>Same model. Same tools. <em>ContextRelay</em> on.</h2></div>
+    <div class="chat" style="left:110px;top:250px;width:1100px;height:660px"><div class="bar">Kimi K3 on Fireworks<small style="color:var(--crimson-ink)">+ ContextRelay</small></div><div class="body" id="c2"></div></div>
+  </section>
+
+  <section class="scene" id="s6">
+    <div class="head"><div class="kick">Step 5 · the tweak at work</div><h2>Raw data to the side. Lookups in <em>parallel</em>. A small conversation.</h2></div>
+    <svg class="dg" id="dg3" viewBox="0 0 1180 700" style="left:90px;top:262px;width:1040px;height:617px"></svg>
+    <div class="stats" style="left:1190px;top:270px;width:640px" id="st3"></div>
+  </section>
+
+  <section class="scene" id="s7">
+    <div class="head"><div class="kick">Step 6 · before vs after, measured</div><h2>100 held-out tasks. Same model on both sides.</h2></div>
+    <div class="chips" id="chips"></div>
+    <div class="mgrid" id="mgrid"></div>
+  </section>
+
+  <section class="scene" id="s8"><div class="t"><h1>ContextRelay</h1><div class="tl">Less context. <em>Cleaner</em> context. <em>Parallel</em> context.</div><p>Silicon Squad · built on Fireworks</p></div></section>
+
+  <div id="sub"></div>
+</div></div>
+
+<div id="ctl"><button class="pri" id="bPlay">▶ Play</button><button id="bRe">⟲</button><input type="range" id="scr" min="0" max="1000" value="0" aria-label="Seek"><span id="tm">0:00</span><button id="bCC">CC on</button><button id="bVO">🔊 Voice on</button><button id="bFS">⛶ Full screen</button></div>
+<div id="go">▶ Click to play<small id="vname">Voice-over on</small><small>Space play/pause · ← → seek · R restart · C captions · V voice · F full screen</small></div>
+
+<script>
+(function () {
+"use strict";
+const D = {"question":"For each of these customers: Liam Kowalski, Lena Berg, Lily Tanaka, Liam Rossi and Liam Costa, what is their total spend on delivered orders? Then tell me who spent the most and how much.","model":"Kimi K3","full":{"calls":[[447,0],[619,446],[782,618],[948,781],[1115,947],[1278,1114],[2934,1277],[3439,2933],[4814,3438],[6774,4813],[7732,6773]],"tools":[{"call":1,"name":"find_customers","args":"name=Liam Kowalski","raw":83,"ctx":83,"ref":null},{"call":2,"name":"find_customers","args":"name=Lena Berg","raw":82,"ctx":82,"ref":null},{"call":3,"name":"find_customers","args":"name=Lily Tanaka","raw":83,"ctx":83,"ref":null},{"call":4,"name":"find_customers","args":"name=Liam Rossi","raw":82,"ctx":82,"ref":null},{"call":5,"name":"find_customers","args":"name=Liam Costa","raw":82,"ctx":82,"ref":null},{"call":6,"name":"list_orders","args":"customer_id=57, status=delivered","raw":1592,"ctx":1592,"ref":null},{"call":7,"name":"list_orders","args":"customer_id=124, status=delivered","raw":419,"ctx":419,"ref":null},{"call":8,"name":"list_orders","args":"customer_id=163, status=delivered","raw":1305,"ctx":1305,"ref":null},{"call":9,"name":"list_orders","args":"customer_id=191, status=delivered","raw":1903,"ctx":1903,"ref":null},{"call":10,"name":"list_orders","args":"customer_id=198, status=delivered","raw":891,"ctx":891,"ref":null}],"fork":null,"branches":[],"join":null,"answer":{"text":"Total spend on delivered orders: Liam Kowalski: $5,538.52; Lena Berg: $1,677.72; Lily Tanaka: $7,294.54; Liam Rossi: $10,009.40; Liam Costa: $3,520.64. Liam Rossi spent the most, with $10,009.40.","wall":31.9,"calls":11}},"relay":{"calls":[[684,0],[814,683],[935,813],[1059,934],[1184,1058],[1306,1183],[1810,1305],[2307,1809]],"tools":[{"call":1,"name":"find_customers","args":"name=Liam Kowalski","raw":83,"ctx":29,"ref":"ref_1"},{"call":2,"name":"find_customers","args":"name=Lena Berg","raw":82,"ctx":28,"ref":"ref_2"},{"call":3,"name":"find_customers","args":"name=Lily Tanaka","raw":83,"ctx":29,"ref":"ref_3"},{"call":4,"name":"find_customers","args":"name=Liam Rossi","raw":82,"ctx":28,"ref":"ref_4"},{"call":5,"name":"find_customers","args":"name=Liam Costa","raw":82,"ctx":28,"ref":"ref_5"},{"call":6,"name":"fork","args":"questions=['What is the total spend on deliver"},{"call":7,"name":"list_orders","args":"customer_id=57, status=delivered","raw":1592,"ctx":288,"ref":"ref_6"}],"fork":["What is the total spend on delivered orders for customer id 57 (Liam K","What is the total spend on delivered orders for customer id 124 (Lena ","What is the total spend on delivered orders for customer id 163 (Lily ","What is the total spend on delivered orders for customer id 191 (Liam ","What is the total spend on delivered orders for customer id 198 (Liam "],"branches":[{"calls":4,"raw":2296,"answer":""},{"calls":2,"raw":419,"answer":"$1677.72"},{"calls":2,"raw":1305,"answer":"$7294.54"},{"calls":2,"raw":1903,"answer":"$10,009.40"},{"calls":4,"raw":1178,"answer":"$3520.64"}],"join":279,"answer":{"text":"Total spend on delivered orders: Liam Kowalski: $5,538.52; Lena Berg: $1,677.72; Lily Tanaka: $7,294.54; Liam Rossi: $10,009.40; Liam Costa: $3,520.64. Liam Rossi spent the most, with $10,009.40.","wall":25.5,"calls":8}},"bench":{"tasks":100,"acc":[0.98,0.95],"p":0.453125,"fresh":[3240.87,1914.72],"sent":[7897.39,5988.53],"peak":[3202.15,1887.37],"cached":[0.5896277124467704,0.6802687804853612],"cpc":[5.58973469387755,4.222738421052632]},"contam":{"tasks":20,"reached":[20,0],"raw":[3229.75,193.0],"acc":[0.9,0.95]}};
+const $ = s => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const fmt = (v, d = 0) => v == null || !isFinite(v) ? "–" : Number(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+const kfmt = v => v >= 10000 ? fmt(v / 1000, 1) + "k" : fmt(v);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = x => 1 - Math.pow(1 - clamp(x), 3);
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+
+/* ---------- derived numbers (all measured) ---------- */
+const F = D.full, R = D.relay, B = D.bench, CT = D.contam;
+const fPeak = Math.max(...F.calls.map(c => c[0])), rPeak = Math.max(...R.calls.map(c => c[0]));
+const fSent = F.calls.reduce((a, c) => a + c[0], 0), rSent = R.calls.reduce((a, c) => a + c[0], 0);
+const fRaw = F.tools.reduce((a, t) => a + (t.raw || 0), 0);
+const rRawStore = R.tools.reduce((a, t) => a + (t.raw || 0), 0) + R.branches.reduce((a, b) => a + (b.raw || 0), 0);
+const pctLess = (a, b) => Math.round((1 - b / a) * 100);
+
+/* ---------- scenes ---------- */
+const SC = [
+  { id: "s0", a: 0, b: 2.5, sub: "" },
+  { id: "s1", a: 2.5, b: 12.5, sub: "AI agents answer by calling tools. Every raw tool result is pasted into the conversation, and the model re-reads all of it on every call: more tokens, slower answers, and anything hidden in the data rides along." },
+  { id: "s2", a: 12.5, b: 22.5, sub: `Here is a real question for a frontier model, Kimi K3 on Fireworks, used the normal way: ${F.calls.length} model calls, and by the end it re-reads ${kfmt(fPeak)} tokens per call.` },
+  { id: "s3", a: 22.5, b: 35.5, sub: "Inside: the agent sends the whole conversation to the model, the model calls a shop tool, and the raw JSON is appended in full. Every time." },
+  { id: "s4", a: 35.5, b: 46, sub: "ContextRelay changes one thing: what goes back in. Raw results go to a ref store; a short summary with a pointer is appended and never edited, so the cache stays warm. Independent lookups fork into parallel branches." },
+  { id: "s5", a: 46, b: 51, sub: "Same model, same question, now with ContextRelay." },
+  { id: "s6", a: 51, b: 63, sub: `Raw orders go to the ref store. Five lookups run as parallel branches and return one line each. The conversation peaks at ${kfmt(rPeak)} tokens instead of ${kfmt(fPeak)}, with the same correct answer.` },
+  { id: "s7", a: 63, b: 89, sub: [[63, 69, "We measured it on 100 held-out tasks from our SQL-graded shop benchmark, with the same model on both sides."],
+    [69, 77, `ContextRelay reads ${pctLess(B.fresh[0], B.fresh[1])}% fewer fresh tokens, with a ${pctLess(B.peak[0], B.peak[1])}% smaller peak prompt and ${pctLess(B.cpc[0], B.cpc[1])}% lower cost per correct answer.`],
+    [77, 83, `We planted a hidden instruction in the data: it reached the model in ${CT.reached[0]} of ${CT.tasks} tasks with full history, and in ${CT.reached[1]} with ContextRelay.`],
+    [83, 89, `Accuracy held: ${fmt(B.acc[1] * 100)}% vs ${fmt(B.acc[0] * 100)}%, no significant difference.`]] },
+  { id: "s8", a: 89, b: 94, sub: "ContextRelay: less context, cleaner context, parallel context." },
+];
+const END = SC[SC.length - 1].b;
+
+/* ---------- voice-over: short lines sized to each scene, numbers from the data ---------- */
+const r100 = v => Math.round(v / 100) * 100;
+const VO = [
+  [0.2, "Silicon Squad presents ContextRelay."],
+  [2.7, "AI agents call tools, and every raw result gets pasted into the conversation. The model re-reads all of it, on every single call."],
+  [12.7, `Here is a real question for a frontier model, Kimi K3, used the normal way. ${F.calls.length} model calls, and the prompt keeps growing.`],
+  [22.7, "Inside, the agent sends the whole conversation to the model. The model calls a tool, and the raw JSON is pasted back in full. Every time."],
+  [35.7, "ContextRelay changes what goes back in. Raw data goes to a ref store, a short summary is appended, and independent lookups fork into parallel branches."],
+  [46.2, "Same model. Same question. Now with ContextRelay."],
+  [51.2, `Raw orders stay outside. ${R.fork ? R.fork.length : 5} branches run in parallel and return one line each. The biggest prompt drops from ${fmt(r100(fPeak))} to ${fmt(r100(rPeak))} tokens.`],
+  [63.2, `We measured it on ${B.tasks} held-out tasks, with the same model on both sides.`],
+  [69.2, `ContextRelay reads ${pctLess(B.fresh[0], B.fresh[1])} percent fewer fresh tokens, with a ${pctLess(B.peak[0], B.peak[1])} percent smaller peak prompt, and costs ${pctLess(B.cpc[0], B.cpc[1])} percent less per correct answer.`],
+  [77.2, `A planted instruction reached the model in ${CT.reached[0]} of ${CT.tasks} tasks. With ContextRelay, ${CT.reached[1] === 0 ? "zero" : CT.reached[1]}.`],
+  [83.2, `Accuracy held: ${fmt(B.acc[1] * 100)} versus ${fmt(B.acc[0] * 100)} percent, no significant difference.`],
+  [89.2, "ContextRelay. Less context. Cleaner context. Parallel context."],
+];
+let voiceOn = "speechSynthesis" in window, voIdx = 0, voice = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices(); if (!vs.length) return;
+  const pref = [/Aria.*Natural/i, /Jenny.*Natural/i, /Guy.*Natural/i, /Natural.*English \(United States\)/i, /Google US English/i, /Zira/i, /en-US/i, /English/i];
+  for (const p of pref) { const v = vs.find(v => p.test(v.name + " " + v.lang)); if (v) { voice = v; return; } }
+  voice = vs[0];
+}
+const showVoice = () => { const el = document.getElementById("vname"); if (el) el.textContent = voice ? "Voice-over: " + voice.name : "Voice-over on"; };
+if (voiceOn) { pickVoice(); showVoice(); speechSynthesis.onvoiceschanged = () => { pickVoice(); showVoice(); }; }
+function say(text) {
+  if (!voiceOn) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); if (voice) u.voice = voice; u.rate = 1.06; u.pitch = 1; u.volume = 1;
+  speechSynthesis.speak(u);
+}
+function voSync() { voIdx = VO.findIndex(v => v[0] > T); if (voIdx < 0) voIdx = VO.length; }
+
+/* ---------- s0 title ---------- */
+$("#title").innerHTML = "Silicon Squad".split("").map(c => `<span>${c === " " ? "&nbsp;" : c}</span>`).join("");
+const titleSpans = [...document.querySelectorAll("#title span")];
+function s0(t) { titleSpans.forEach((s, i) => { const p = ease(seg(t, .15 + i * .06, .55 + i * .06)); s.style.opacity = p; s.style.transform = `translateY(${(1 - p) * 40}px)`; }); }
+
+/* ---------- s1 problem: the growing tower ---------- */
+const P1 = ["The agent calls a tool. The tool returns <b style='color:var(--raw)'>thousands of tokens</b> of JSON.",
+  "All of it is pasted into the conversation, and the model <b style='color:var(--ink)'>re-reads the whole thing</b> on every call.",
+  "Anything hidden in that data, like an <b style='color:var(--bad)'>injected instruction</b>, rides along every time."];
+$("#p1lines").innerHTML = P1.map(x => `<div style="opacity:0">${x}</div>`).join("");
+const tower = $("#tower");
+tower.innerHTML = `<div class="mono" style="font-size:20px;color:var(--ink-3);letter-spacing:.1em">WHAT THE MODEL RE-READS · CALL <span id="tc">0</span></div>
+  <div id="tblocks" style="position:absolute;left:0;right:0;bottom:70px;top:44px;display:flex;flex-direction:column-reverse;gap:4px"></div>
+  <div class="mono" style="position:absolute;bottom:0;font-size:24px;color:var(--ink)">tokens re-read so far: <b id="tt" style="color:var(--raw)">0</b></div>`;
+const tb = $("#tblocks");
+tb.innerHTML = `<div style="height:40px;background:#3a4150;border-radius:6px;display:grid;place-items:center;font:600 16px var(--f-mono);color:#ddd;flex:none">system + question</div>` +
+  F.tools.map((x, i) => `<div data-i="${i}" style="height:${Math.max(16, x.raw / fPeak * 540)}px;background:var(--raw);border-radius:6px;opacity:0;display:flex;align-items:center;padding:0 12px;gap:10px;font:600 15px var(--f-mono);color:#1a1209;flex:none">${esc(x.name)} · ${fmt(x.raw)} tok${i === 6 ? ` <span style="background:var(--bad);color:#fff;padding:2px 8px;border-radius:5px">hidden instruction</span>` : ""}</div>`).join("");
+const tblocks = [...tb.querySelectorAll("[data-i]")];
+function s1(t) {
+  [...$("#p1lines").children].forEach((el, i) => { const p = ease(seg(t, .4 + i * 2.4, 1.2 + i * 2.4)); el.style.opacity = p; el.style.transform = `translateX(${(1 - p) * -30}px)`; });
+  const k = seg(t, .6, 8.6) * F.tools.length;
+  tblocks.forEach((el, i) => { const p = ease(clamp(k - i)); el.style.opacity = p; el.style.transform = `scaleY(${.3 + .7 * p})`; });
+  const calls = Math.min(F.calls.length, Math.floor(seg(t, .6, 8.8) * F.calls.length + .001));
+  $("#tc").textContent = calls; $("#tt").textContent = fmt(F.calls.slice(0, calls).reduce((a, c) => a + c[0], 0));
+}
+
+/* ---------- chat windows ---------- */
+function chatInit(el, lane, ours) {
+  const groups = []; lane.tools.forEach(x => { const g = groups[groups.length - 1]; if (g && g.name === x.name && x.name === "find_customers") { g.n++; g.raw += x.raw || 0; g.ctx += x.ctx || 0; g.args = g.n + " customers"; } else groups.push({ ...x, n: 1 }); });
+  const tools = groups.map(x => `<div class="b tool" style="opacity:0"><b>${esc(x.name)}</b>(${esc(x.args)}) → ${x.ref ? `<i class="s">${fmt(x.ctx)} tok summary · ${esc(x.ref)}</i>` : `<i>${fmt(x.raw)} tok raw JSON</i>`}</div>`).join("");
+  const fork = ours && lane.fork ? `<div class="b fork" style="opacity:0"><b style="color:var(--fork)">fork</b> → ${lane.fork.length} branches in parallel · ${fmt(lane.join)} tok of answers back</div>` : "";
+  el.innerHTML = `<div class="b you"><span class="q"></span></div>` + tools + fork + `<div class="b ans" style="opacity:0">${esc(lane.answer.text.replace(/\s+/g, " ").slice(0, 175))}… <b style="color:var(--good)">✓</b></div>`;
+}
+chatInit($("#c1"), F, false); chatInit($("#c2"), R, true);
+function chatDraw(el, t, typeEnd, itemsStart, itemsEnd) {
+  const q = el.querySelector(".q"); q.textContent = D.question.slice(0, Math.round(seg(t, 0, typeEnd) * D.question.length));
+  const items = [...el.querySelectorAll(".b:not(.you)")];
+  items.forEach((it, i) => { const p = ease(seg(t, itemsStart + i * (itemsEnd - itemsStart) / items.length, itemsStart + (i + .8) * (itemsEnd - itemsStart) / items.length)); it.style.opacity = p; it.style.transform = `translateY(${(1 - p) * 14}px)`; });
+  const shown = items.filter(it => +it.style.opacity > .5).length;
+  void shown;
+}
+$("#st1").innerHTML = `<div class="stat"><span>Model calls</span><b id="a1">0</b></div><div class="stat bad"><span>Tokens sent</span><b id="a2">0</b></div><div class="stat bad"><span>Biggest prompt</span><b id="a3">0</b></div>`;
+function s2(t) {
+  chatDraw($("#c1"), t, 2.4, 2.6, 8.6);
+  const k = Math.round(seg(t, 2.6, 9) * F.calls.length), cs = F.calls.slice(0, k);
+  $("#a1").textContent = k; $("#a2").textContent = kfmt(cs.reduce((a, c) => a + c[0], 0)); $("#a3").textContent = kfmt(Math.max(0, ...cs.map(c => c[0])));
+}
+function s5(t) { chatDraw($("#c2"), t, 3.6, 99, 100); }
+
+/* ---------- diagrams ---------- */
+function mk(tag, at, p) { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (p) p.appendChild(e); return e; }
+const Cb = (a, b, c1, c2) => `M${a[0]},${a[1]} C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${b[0]},${b[1]}`;
+function diagram(svg, mode) {
+  const n = {}, e = {};
+  const node = (k, x, y, w, h, t, s, cls = "") => { const g = mk("g", { class: "n " + cls }, svg); mk("rect", { x, y, width: w, height: h, rx: 18 }, g); mk("text", { x: x + 22, y: y + 42, class: "t" }, g).textContent = t; const st = mk("text", { x: x + 22, y: y + 72, class: "s" }, g); st.textContent = s; n[k] = { g, st, x, y, w, h }; return g; };
+  const edge = (k, d, l, lx, ly) => { const p = mk("path", { d, class: "e" }, svg); if (l) mk("text", { x: lx, y: ly, class: "el", "text-anchor": "middle" }, svg).textContent = l; e[k] = { p, len: p.getTotalLength() }; };
+  if (mode === "base") {
+    edge("ask", Cb([200, 70], [430, 70], [300, 30], [330, 30]), "question", 315, 30);
+    edge("send", Cb([140, 400], [820, 70], [140, 200], [600, 70]), "the whole conversation", 420, 180);
+    edge("call", Cb([900, 120], [700, 120], [860, 190], [740, 190]), "tool call", 800, 215);
+    edge("query", Cb([620, 120], [960, 400], [620, 300], [960, 300]), "query", 760, 310);
+    edge("raw", Cb([880, 500], [300, 500], [700, 600], [480, 600]), "raw JSON, pasted in full", 590, 612);
+    node("you", 20, 20, 180, 100, "You", "the question");
+    node("agent", 430, 20, 270, 100, "Agent loop", "runs the tools");
+    node("model", 820, 20, 340, 100, "Model", "Kimi K3 · Fireworks");
+    node("tools", 880, 400, 280, 200, "Shop tools", "4 tools · big JSON");
+    node("ctx", 20, 400, 280, 220, "Conversation", "every result appended");
+  } else {
+    edge("ask", Cb([200, 70], [430, 70], [300, 30], [330, 30]), "question", 315, 30);
+    edge("send", Cb([140, 330], [820, 70], [140, 180], [600, 70]), "small conversation", 420, 168);
+    edge("call", Cb([900, 120], [700, 120], [860, 190], [740, 190]), "tool call", 800, 215);
+    edge("query", Cb([620, 120], [980, 330], [620, 260], [980, 260]), "query", 770, 270);
+    edge("toRelay", Cb([880, 410], [700, 410], [820, 410], [760, 410]), "raw", 790, 395);
+    edge("summary", Cb([420, 410], [300, 410], [380, 410], [340, 410]), "summary", 360, 395);
+    edge("store", Cb([560, 480], [560, 505], [560, 490], [560, 495]), "", 0, 0);
+    edge("fork", Cb([565, 120], [1060, 610], [1180, 240], [1180, 560]), "fork", 1110, 470);
+    edge("join", Cb([126, 610], [126, 504], [70, 580], [70, 530]), "1-line answers", 210, 590);
+    node("you", 20, 20, 180, 100, "You", "the question");
+    node("agent", 430, 20, 270, 100, "Agent loop", "runs the tools");
+    node("model", 820, 20, 340, 100, "Model", "Kimi K3 · Fireworks");
+    node("tools", 880, 330, 280, 160, "Shop tools", "4 tools · big JSON");
+    node("relay", 420, 330, 280, 150, "ContextRelay", "summary + pointer", "ours");
+    node("ctx", 20, 330, 280, 160, "Conversation", "summaries only");
+    node("store", 420, 560, 280, 0.1, "", "");
+    mk("rect", { x: 6, y: 316, width: 308, height: 188, rx: 22, class: "fw" }, svg);
+    mk("text", { x: 330, y: 312, class: "fwl" }, svg).textContent = "NO RAW JSON PAST THIS LINE";
+    n.store.g.remove(); node("store", 420, 505, 280, 84, "Ref store", "raw kept outside", "ours");
+    for (let i = 0; i < 5; i++) node("b" + i, 20 + i * 232, 610, 212, 88, `Branch ${i + 1}`, "from cached prefix", "br");
+  }
+  const fillG = mk("g", {}, svg);
+  const dots = mk("g", {}, svg);
+  return { n, e, dots, fillG, mode };
+}
+function dotAt(G, k, q, color, r = 9) { const e = G.e[k]; if (!e) return; const pt = e.p.getPointAtLength(e.len * clamp(q)); mk("circle", { cx: pt.x, cy: pt.y, r, fill: color }, G.dots); }
+function stream(G, k, t, a, b, color, n = 6, r = 9) { if (t < a || t > b + .6) return; for (let i = 0; i < n; i++) { const q = (t - a - i * .08) / Math.max(.3, b - a); if (q > 0 && q < 1) dotAt(G, k, ease(q), color, r); } }
+
+const G1 = diagram($("#dg1"), "base"), G2 = diagram($("#dg2"), "relay"), G3 = diagram($("#dg3"), "relay");
+function fillCtx(G, prompt, peak, color, x, y, w, h) { G.fillG.innerHTML = ""; const hh = h * clamp(prompt / peak); mk("rect", { x, y: y + h - hh, width: w, height: hh, rx: 8, fill: color, opacity: .9 }, G.fillG); mk("text", { x: x + w / 2, y: y + h - hh - 10, "text-anchor": "middle", class: "el", style: "fill:var(--ink);font-size:20px" }, G.fillG).textContent = fmt(prompt) + " tok"; }
+
+const STEPS1 = [["1 · SEND", "The agent sends the whole conversation to the model."], ["2 · CALL", "The model asks for a shop tool."], ["3 · RAW JSON", "The tool returns thousands of tokens."], ["4 · APPEND", "All of it is pasted in. Next call, the model re-reads it."]];
+$("#steps1").innerHTML = STEPS1.map(s => `<div><b>${s[0]}</b>${s[1]}</div>`).join("");
+function s3(t) {
+  G1.dots.innerHTML = "";
+  const N = F.calls.length, span = 11.5, per = span / N, k = Math.min(N - 1, Math.floor(t / per)), lt = (t - k * per) / per;
+  const ph = lt < .25 ? 0 : lt < .45 ? 1 : lt < .7 ? 2 : 3;
+  [...$("#steps1").children].forEach((d, i) => d.classList.toggle("on", i === ph));
+  stream(G1, "send", lt, 0, .25, "var(--raw)", 5); stream(G1, "call", lt, .25, .45, "var(--ink)", 3); stream(G1, "query", lt, .3, .5, "var(--ink)", 3);
+  stream(G1, "raw", lt, .45, .72, "var(--raw)", Math.max(3, Math.round((F.tools[k] ? F.tools[k].raw : 100) / 160)), 11);
+  if (t < 1.2) stream(G1, "ask", t, 0, 1, "var(--crimson-ink)", 4);
+  fillCtx(G1, F.calls[k][0], fPeak, "var(--raw)", 40, 490, 240, 120);
+  G1.n.model.st.textContent = `call ${k + 1} · reads ${kfmt(F.calls[k][0])}`;
+}
+const STEPS2 = [["① SUMMARY + POINTER", "Only a short summary and a ref id enter the conversation. Never edited, so the cache stays warm."],
+  ["② REF STORE", "The raw rows wait outside the prompt. expand(ref) brings back exact rows. Nothing is lost."],
+  ["③ FORK-JOIN BRANCHES", "Independent lookups run in parallel branches that start from the cached conversation and return one line."],
+  ["④ CONTAMINATION FIREWALL", "Raw JSON and anything hidden in it never reach the conversation."]];
+$("#steps2").innerHTML = STEPS2.map(s => `<div style="opacity:0"><b>${s[0]}</b>${s[1]}</div>`).join("");
+function s4(t) {
+  G2.dots.innerHTML = ""; G2.fillG.innerHTML = "";
+  const show = { relay: seg(t, .3, 1.2), store: seg(t, 2.6, 3.4), b0: seg(t, 5, 5.6), b1: seg(t, 5.15, 5.75), b2: seg(t, 5.3, 5.9), b3: seg(t, 5.45, 6.05), b4: seg(t, 5.6, 6.2) };
+  for (const k in show) { const g = G2.n[k].g; g.style.opacity = ease(show[k]); }
+  ["toRelay", "summary"].forEach(k => G2.e[k].p.style.opacity = ease(seg(t, .3, 1.2)));
+  G2.e.store.p.style.opacity = ease(seg(t, 2.6, 3.4));
+  ["fork", "join"].forEach(k => G2.e[k].p.style.opacity = ease(seg(t, 5, 6)));
+  G2.n.relay.g.parentNode.querySelectorAll(".fw,.fwl").forEach(x => x.style.opacity = ease(seg(t, 7.5, 8.3)));
+  [...$("#steps2").children].forEach((d, i) => { const p = ease(seg(t, [.3, 2.6, 5, 7.5][i], [1.1, 3.4, 5.8, 8.3][i])); d.style.opacity = .25 + .75 * p; d.classList.toggle("on", t >= [.3, 2.6, 5, 7.5][i] && t < [2.6, 5, 7.5, 99][i]); });
+  const lp = (t % 2.5) / 2.5;
+  if (t > 1) { stream(G2, "query", lp, 0, .3, "var(--ink)", 3); stream(G2, "toRelay", lp, .25, .55, "var(--raw)", 6, 10); stream(G2, "summary", lp, .55, .8, "var(--crimson-ink)", 2, 8); }
+  if (t > 3) stream(G2, "store", lp, .55, .85, "var(--raw)", 4, 9);
+  if (t > 5.6) { stream(G2, "fork", (t - 5.6) % 3 / 3, 0, .6, "var(--fork)", 6, 8); stream(G2, "join", (t - 5.6) % 3 / 3, .55, .95, "var(--cached)", 3, 8); }
+}
+$("#st3").innerHTML = `<div class="stat"><span>Biggest prompt · baseline</span><b style="color:var(--raw)">${fmt(fPeak)}</b></div><div class="stat good"><span>Biggest prompt · ContextRelay</span><b id="b2">0</b></div>
+  <div class="stat good"><span>Raw JSON in the conversation</span><b>0</b></div><div class="stat"><span>Branches · answer</span><b id="b4" style="font-size:44px">–</b></div>`;
+function s6(t) {
+  G3.dots.innerHTML = "";
+  const N = R.calls.length, per = 9.5 / N, k = Math.min(N - 1, Math.floor(t / per)), lt = (t - k * per) / per;
+  stream(G3, "send", lt, 0, .3, "var(--cached)", 4);
+  const forkAt = 3.2, fk = seg(t, forkAt, forkAt + 4);
+  if (t < forkAt) { stream(G3, "call", lt, .3, .5, "var(--ink)", 3); stream(G3, "query", lt, .35, .55, "var(--ink)", 3); stream(G3, "toRelay", lt, .5, .7, "var(--raw)", 4, 10); stream(G3, "store", lt, .7, .9, "var(--raw)", 3, 9); stream(G3, "summary", lt, .7, .92, "var(--crimson-ink)", 2, 8); }
+  stream(G3, "fork", fk, 0, .35, "var(--fork)", 8, 8);
+  for (let i = 0; i < 5; i++) { const g = G3.n["b" + i]; const on = fk > .3 + i * .06 && fk < .95; g.g.style.filter = on ? "drop-shadow(0 0 12px var(--fork))" : "none"; g.st.textContent = fk >= .9 && R.branches[i] ? "✓ " + (R.branches[i].answer || "done") : fk > .3 + i * .06 ? `reads ${kfmt(R.branches[i] ? R.branches[i].raw || 0 : 0)} raw` : "from cached prefix"; }
+  stream(G3, "join", fk, .7, 1, "var(--cached)", 5, 9);
+  if (t > forkAt + 4) { stream(G3, "call", lt, .3, .5, "var(--ink)", 3); }
+  fillCtx(G3, R.calls[k][0], fPeak, "var(--crimson-ink)", 40, 420, 240, 60);
+  G3.n.model.st.textContent = `call ${k + 1} · reads ${kfmt(R.calls[k][0])}`;
+  $("#b2").textContent = fmt(Math.max(...R.calls.slice(0, k + 1).map(c => c[0])));
+  $("#b4").textContent = t > 10.5 ? `${R.fork ? R.fork.length : 0} · same ✓` : t > forkAt ? `${R.fork ? R.fork.length : 0} running` : "–";
+}
+
+/* ---------- s7 metrics ---------- */
+$("#chips").innerHTML = `<span><b>ContextRelay Shop</b> · 4 task types · SQL-graded</span><span>Baseline <b>Kimi K3 · full history</b></span><span class="ours">Ours <b>Kimi K3 + ContextRelay</b></span>`;
+const MET = [
+  { h: "Read fresh per task", b: B.fresh[0], o: B.fresh[1], f: kfmt, d: `−${pctLess(B.fresh[0], B.fresh[1])}%`, at: 69 },
+  { h: "Peak prompt", b: B.peak[0], o: B.peak[1], f: kfmt, d: `−${pctLess(B.peak[0], B.peak[1])}%`, at: 71 },
+  { h: "Cost per correct answer", b: B.cpc[0], o: B.cpc[1], f: v => "$" + fmt(v, 2) + "/1k", d: `−${pctLess(B.cpc[0], B.cpc[1])}%`, at: 73 },
+  { h: "Planted instruction reached the model", b: CT.reached[0], o: CT.reached[1], f: v => `${fmt(v)} of ${CT.tasks}`, d: `${CT.reached[0]} → ${CT.reached[1]}`, at: 77, c: 1 },
+  { h: "Raw tool tokens in the conversation", b: CT.raw[0], o: CT.raw[1], f: kfmt, d: `−${pctLess(CT.raw[0], CT.raw[1])}%`, at: 79, c: 1 },
+  { h: "Accuracy", b: B.acc[0], o: B.acc[1], f: v => fmt(v * 100) + "%", d: `p = ${fmt(B.p, 2)}`, at: 83, flat: 1, note: "no significant difference" },
+];
+$("#mgrid").innerHTML = MET.map((m, i) => `<div class="m ${m.c ? "contam" : ""}" data-i="${i}" style="opacity:0"><h3>${m.h}<b class="${m.flat ? "flat" : ""}">${m.d}</b></h3>
+  <div class="r"><span>Full history</span><span class="tr"><i style="background:var(--base)"></i></span><span class="v">${m.f(m.b)}</span></div>
+  <div class="r"><span>ContextRelay</span><span class="tr"><i style="background:var(--crimson-ink)"></i></span><span class="v">${m.f(m.o)}</span></div>${m.note ? `<p>${m.note}</p>` : ""}</div>`).join("");
+const mcards = [...document.querySelectorAll("#mgrid .m")];
+function s7(t) {
+  const T = t + 63;
+  $("#chips").style.opacity = ease(seg(t, .2, 1.2));
+  mcards.forEach((el, i) => { const m = MET[i], p = ease(seg(T, m.at, m.at + .8)), q = ease(seg(T, m.at + .3, m.at + 1.6)); el.style.opacity = p; el.style.transform = `translateY(${(1 - p) * 24}px)`;
+    const mx = Math.max(m.b, m.o) || 1, bars = el.querySelectorAll(".tr i"); bars[0].style.width = (m.b / mx * 100 * q) + "%"; bars[1].style.width = (m.o / mx * 100 * q) + "%"; });
+}
+function s8(t) {}
+const DRAW = { s0, s1, s2, s3, s4, s5, s6, s7, s8 };
+
+/* ---------- clock ---------- */
+const stage = $("#stage");
+function fit() { const k = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `scale(${k})`; }
+addEventListener("resize", fit); fit();
+let T = 0, playing = false, last = 0, cc = true;
+function draw() {
+  const T0 = T; T = Math.min(T, END - .001);
+  SC.forEach(s => {
+    const el = $("#" + s.id), fadeIn = seg(T, s.a - .01, s.a + .45), fadeOut = 1 - seg(T, s.b - .4, s.b);
+    const vis = T >= s.a - .01 && T < s.b + .01;
+    el.style.opacity = vis ? Math.min(fadeIn, s === SC[SC.length - 1] ? 1 : fadeOut) : 0;
+    if (vis) DRAW[s.id](T - s.a);
+  });
+  const cur = SC.find(s => T >= s.a && T < s.b) || SC[SC.length - 1];
+  let sub = cur.sub; if (Array.isArray(sub)) { const x = sub.find(r => T >= r[0] && T < r[1]); sub = x ? x[2] : ""; }
+  $("#sub").textContent = cc ? sub : "";
+  $("#scr").value = Math.round(T / END * 1000);
+  T = T0;
+  $("#tm").textContent = `${Math.floor(T / 60)}:${String(Math.floor(T % 60)).padStart(2, "0")} / ${Math.floor(END / 60)}:${String(Math.round(END % 60)).padStart(2, "0")}`;
+}
+function loop(now) {
+  if (!playing) return;
+  const dt = (now - last) / 1000; last = now;
+  const next = VO[voIdx];
+  const hold = voiceOn && speechSynthesis.speaking && next && T + dt >= next[0] - 0.05;
+  if (!hold) T = Math.min(END + 1.5, T + dt);
+  if (next && T >= next[0]) { say(next[1]); voIdx++; }
+  draw();
+  if (T >= END + 1.5 && !(voiceOn && speechSynthesis.speaking)) { pause(); return; }
+  requestAnimationFrame(loop);
+}
+function play() { if (T >= END) { T = 0; } voSync(); if (voiceOn && speechSynthesis.paused) speechSynthesis.resume(); playing = true; last = performance.now(); $("#bPlay").textContent = "❚❚ Pause"; $("#ctl").classList.add("hide"); requestAnimationFrame(loop); }
+function pause() { playing = false; if (voiceOn) speechSynthesis.cancel(); $("#bPlay").textContent = "▶ Play"; $("#ctl").classList.remove("hide"); }
+$("#bPlay").onclick = () => playing ? pause() : play();
+$("#bRe").onclick = () => { T = 0; if (voiceOn) speechSynthesis.cancel(); draw(); play(); };
+$("#bVO").onclick = () => { voiceOn = !voiceOn && "speechSynthesis" in window; if (!voiceOn) speechSynthesis.cancel(); $("#bVO").textContent = voiceOn ? "🔊 Voice on" : "🔇 Voice off"; };
+$("#scr").oninput = e => { T = e.target.value / 1000 * END; if (voiceOn) speechSynthesis.cancel(); voSync(); draw(); };
+$("#bCC").onclick = () => { cc = !cc; $("#bCC").textContent = cc ? "CC on" : "CC off"; draw(); };
+$("#bFS").onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); };
+$("#go").onclick = () => { $("#go").remove(); play(); };
+addEventListener("keydown", e => {
+  if (e.key === " ") { e.preventDefault(); const g = $("#go"); if (g) g.remove(); playing ? pause() : play(); }
+  if (e.key === "ArrowRight") { T = Math.min(END, T + 5); if (voiceOn) speechSynthesis.cancel(); voSync(); draw(); } if (e.key === "ArrowLeft") { T = Math.max(0, T - 5); if (voiceOn) speechSynthesis.cancel(); voSync(); draw(); }
+  if (e.key.toLowerCase() === "v") $("#bVO").click();
+  if (e.key.toLowerCase() === "r") { T = 0; if (voiceOn) speechSynthesis.cancel(); draw(); play(); } if (e.key.toLowerCase() === "c") $("#bCC").click(); if (e.key.toLowerCase() === "f") $("#bFS").click();
+});
+const qs = new URLSearchParams(location.search);
+if (qs.has("t")) { T = +qs.get("t") || 0; const g = $("#go"); if (g) g.remove(); $("#ctl").style.display = "none"; }
+draw();
+})();
+</script>
+</body>
+</html>

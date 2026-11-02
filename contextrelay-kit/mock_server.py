@@ -28,8 +28,19 @@ class H(BaseHTTPRequestHandler):
         with LOCK:
             best = max((shared_prefix(text, s) for s in SEEN), default=0)
             SEEN.append(text)
-        n_tool = sum(m["role"] == "tool" for m in msgs)
-        if n_tool == 0:
+        last_user = max(i for i, m in enumerate(msgs) if m["role"] == "user")
+        n_tool = sum(m["role"] == "tool" for m in msgs[last_user:])     # tool results since the latest user message
+        names = {t["function"]["name"] for t in body["tools"]}
+        branch = str(msgs[last_user].get("content", "")).startswith("You are a helper branch")
+        if branch:                                                        # fork-join helper: one lookup, one line
+            call = ("list_orders", {"customer_id": 8, "status": "delivered"}) if n_tool == 0 else ("submit_answer", {"answer": "spent 1234.56"})
+        elif "fork" in names and n_tool == 1:
+            call = ("fork", {"questions": [f"Total delivered spend of customer {c}?" for c in (8, 18, 25, 31)]})
+        elif "fork" in names and n_tool == 2:
+            call = ("search_products", {"category": "kitchen"})
+        elif "fork" in names and n_tool >= 3:
+            call = ("submit_answer", {"answer": "56"})
+        elif n_tool == 0:
             call = ("find_customers", {"city": "Austin"})
         elif n_tool == 1:
             call = ("list_orders", {"customer_id": 8})
@@ -40,7 +51,7 @@ class H(BaseHTTPRequestHandler):
         else:
             call = ("submit_answer", {"answer": "56"})
         args = json.dumps(call[1])
-        chunks = [{"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": f"c{n_tool}", "type": "function",
+        chunks = [{"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": f"c{len(SEEN)}", "type": "function",
                    "function": {"name": call[0], "arguments": ""}}]}}]}]
         for i in range(0, len(args), 7):
             chunks.append({"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": args[i:i + 7]}}]}}]})

@@ -3,7 +3,7 @@ and whether earlier turns get edited (which breaks prompt caching)."""
 import json
 from collections import Counter
 
-from tools import EXPAND_TOOL
+from tools import EXPAND_TOOL, FORK_TOOL
 
 KEY_FIELDS = ["id", "name", "email", "city", "customer_id", "date", "status", "total", "category", "price"]
 ITEM_FIELDS = ["name", "category", "qty", "unit_price"]
@@ -49,13 +49,14 @@ class Policy:
     name = "base"
     edits_history = False
     extra_tools = []
+    system_extra = ""
 
-    def __init__(self):
-        self.refs, self.summaries, self.n = {}, {}, 0
+    def __init__(self, prefix="ref"):
+        self.refs, self.summaries, self.n, self.prefix = {}, {}, 0, prefix
 
     def _store(self, raw, call_id):
         self.n += 1
-        ref = f"ref_{self.n}"
+        ref = f"{self.prefix}_{self.n}"
         self.refs[ref] = raw
         self.summaries[call_id] = summarize(raw, ref)
         return ref
@@ -121,4 +122,26 @@ class RelayAppend(Policy):
         return self.summaries[call_id]
 
 
-POLICIES = {p.name: p for p in (FullHistory, Truncate, RelayRewrite, RelayAppend)}
+class ForkJoin(RelayAppend):
+    """Extension: a cache-warm trunk with fork-join branches.
+    The trunk is ContextRelay (append-only summaries). For independent sub-questions the model calls fork(questions);
+    each branch starts from the trunk's exact prompt (a cache hit), reads the data with ContextRelay summaries inside
+    the branch, answers in one line and is thrown away. The trunk only ever receives the one-line answers.
+    fanout = "warm": run branch 1 until its first token, then the rest in parallel (they reuse its cache entry).
+    fanout = "simultaneous": start every branch at once (the control for the cache experiment)."""
+    name = "fork_join"
+    extra_tools = [EXPAND_TOOL, FORK_TOOL]
+    fanout = "warm"
+    max_branches = 8
+    system_extra = (" When you need the same lookup for several entities (for example each customer's delivered spend "
+                    "or order count), call fork once with one self-contained sub-question per entity, including the "
+                    "customer id and any status or month filter. Do not fork steps that depend on each other.")
+
+
+class ForkJoinSim(ForkJoin):
+    name = "fork_join_sim"
+    fanout = "simultaneous"
+
+
+POLICIES = {p.name: p for p in (FullHistory, Truncate, RelayRewrite, RelayAppend, ForkJoin, ForkJoinSim)}
+CORE_POLICIES = ["full", "truncate", "relay_rewrite", "relay_append"]       # the guide's four; run.py default

@@ -23,9 +23,10 @@ from urllib.parse import parse_qs, urlparse
 
 from openai import OpenAI
 
-from agent import run_task
+from agent import new_history, run_turn
 from policies import POLICIES
 from tools import Shop
+import bench
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENV_FILE = os.path.join(HERE, ".env")
@@ -200,22 +201,70 @@ for f, split in (("tasks.json", "test"), ("tasks_dev.json", "dev")):
     if os.path.exists(p):
         TASKS += [dict(t, split=split) for t in json.load(open(p))]
 BY_ID = {t["id"]: t for t in TASKS}
+BENCH = bench.Runner()
+
+
+def dataset_facts():
+    """Counts and real tool-output sizes, measured on demand (nothing hand-typed)."""
+    with SHOP.lock:
+        q = lambda sql: SHOP.con.execute(sql).fetchone()[0]
+        counts = {"customers": q("SELECT COUNT(*) FROM customers"), "products": q("SELECT COUNT(*) FROM products"),
+                  "orders": q("SELECT COUNT(*) FROM orders"), "line_items": q("SELECT COUNT(*) FROM order_items"),
+                  "cities": q("SELECT COUNT(DISTINCT city) FROM customers"), "shared_first_names": q(
+                      "SELECT COUNT(*) FROM (SELECT substr(name,1,instr(name,' ')-1) f FROM customers GROUP BY f HAVING COUNT(*)>1)")}
+    sizes = {}
+    for name, a in (("find_customers", {"city": "Austin"}), ("list_orders", {"customer_id": 8}),
+                    ("get_order", {"order_id": 1}), ("search_products", {"category": "kitchen"})):
+        out = SHOP.call(name, a)
+        sizes[name] = {"args": a, "rows": len(out) if isinstance(out, list) else 1, "tokens": round(len(json.dumps(out, separators=(",", ":"))) / 4)}
+    types = {}
+    for t in TASKS:
+        k = t["id"].replace("dev-", "").rsplit("-", 1)[0]
+        d = types.setdefault(k, {"test": 0, "dev": 0, "example": None, "answer": None, "kind": t.get("kind")})
+        d[t["split"]] += 1
+        if t["split"] == "test" and d["example"] is None:
+            d["example"], d["answer"] = t["question"], t["answer"]
+    return {"counts": counts, "tool_tokens": sizes, "types": types,
+            "test": sum(1 for t in TASKS if t["split"] == "test"), "dev": sum(1 for t in TASKS if t["split"] == "dev")}
 BY_Q = {t["question"].strip(): t for t in TASKS}
 
 
-def run_lane(lane, cfg, task, policy_name, q, t0):
+# ---------- conversations: each side keeps its history, policy (ref store) and run tag across user messages ----------
+SESSIONS = {}          # sid -> {"lanes": {lane: {...}}, "turns": int, "lock": Lock, "used": time}
+
+
+def get_session(sid, pol, cfgs):
+    """Reuse the conversation if the policies and models are unchanged; otherwise start a new one."""
+    with LOCK:
+        s = SESSIONS.get(sid)
+        sig = {lane: (pol[lane], cfgs[lane]["model"], cfgs[lane]["base_url"]) for lane in ("left", "right")}
+        if s is None or s["sig"] != sig:
+            sid = sid if s is None and sid else uuid.uuid4().hex[:12]
+            lanes = {}
+            for lane in ("left", "right"):
+                p = POLICIES[pol[lane]]()
+                tag = f"live-{lane}-{uuid.uuid4().hex[:8]}"   # fixed for the whole conversation, so earlier turns stay cached
+                lanes[lane] = {"policy": p, "history": new_history(p, tag)}
+            s = SESSIONS[sid] = {"sid": sid, "sig": sig, "lanes": lanes, "turns": 0, "lock": threading.Lock()}
+            for old in sorted(SESSIONS, key=lambda k: SESSIONS[k].get("used", 0))[:-20]:
+                SESSIONS.pop(old, None)                      # keep the 20 most recent conversations
+        s["used"] = time.time()
+        return s
+
+
+def run_lane(lane, cfg, task, sess, q, t0):
     pin, pc, po = cfg["prices"]["in"], cfg["prices"]["cached"], cfg["prices"]["out"]
+    st = sess["lanes"][lane]
 
     def emit(kind, **d):
-        if kind == "call_end":
+        if kind in ("call_end", "branch_call_end"):
             p, c, o = d.get("prompt_tokens") or 0, d.get("cached_tokens") or 0, d.get("completion_tokens") or 0
             d["cost"] = ((p - c) * pin + c * pc + o * po) / 1e6
         q.put({"lane": lane, "kind": kind, "t": time.perf_counter() - t0, **d})
 
     try:
         client = OpenAI(base_url=cfg["base_url"], api_key=cfg["key"] or "EMPTY", max_retries=3, timeout=180)
-        run_task(client, cfg["model"], task, POLICIES[policy_name](), SHOP,
-                 f"live-{lane}-{uuid.uuid4().hex[:8]}", compat=cfg["compat"], on_event=emit)
+        run_turn(client, cfg["model"], st["history"], task, st["policy"], SHOP, compat=cfg["compat"], on_event=emit)
     except Exception as e:
         msg = str(e)
         if cfg["key"] and cfg["key"] in msg:
@@ -248,12 +297,50 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path in ("/", "/index.html"):
             return self._send(200, open(os.path.join(HERE, "live.html"), "rb").read(), "text/html; charset=utf-8")
+        if u.path in ("/architecture", "/architecture.html"):
+            return self._send(200, open(os.path.join(HERE, "architecture.html"), "rb").read(), "text/html; charset=utf-8")
+        if u.path in ("/architecture-3d", "/architecture_3d.html"):   # the earlier scripted 3D view, kept as a backup
+            return self._send(200, open(os.path.join(HERE, "architecture_3d.html"), "rb").read(), "text/html; charset=utf-8")
+        if u.path in ("/eval", "/eval.html"):           # judges' checklist + benchmark on the held-out test set
+            return self._send(200, open(os.path.join(HERE, "eval.html"), "rb").read(), "text/html; charset=utf-8")
+        if u.path in ("/chat", "/chat.html"):           # conversation mode: follow-ups continue the same conversation
+            return self._send(200, open(os.path.join(HERE, "chat.html"), "rb").read(), "text/html; charset=utf-8")
         if not self._same_origin():
             return self._send(403, {"error": "cross-site request refused"})
         if u.path == "/api/config":
             return self._send(200, public_config())
         if u.path == "/api/run":
             return self.run(parse_qs(u.query))
+        if u.path == "/api/reset":
+            sid = parse_qs(u.query).get("sid", [""])[0]
+            with LOCK:
+                SESSIONS.pop(sid, None)
+            return self._send(200, {"ok": True})
+        if u.path in ("/api/contamination", "/api/forktrace"):   # measured evidence files for the Evaluation page
+            p = os.path.join(HERE, "results_contam", "summary.json") if u.path == "/api/contamination" else os.path.join(HERE, "docs", "fork_trace_kimi.json")
+            if not os.path.exists(p):
+                return self._send(200, {"ok": False})
+            d = json.load(open(p, encoding="utf-8")); d["ok"] = True
+            return self._send(200, d)
+        if u.path in ("/video", "/video.html"):         # the timed presentation video (record with Win+Alt+R)
+            return self._send(200, open(os.path.join(HERE, "video.html"), "rb").read(), "text/html; charset=utf-8")
+        if u.path in ("/eval-full", "/eval_full.html"):
+            return self._send(200, open(os.path.join(HERE, "eval_full.html"), "rb").read(), "text/html; charset=utf-8")
+        if u.path == "/api/dataset":                    # facts about the benchmark data, measured from shop.db and the task files
+            return self._send(200, dataset_facts())
+        if u.path == "/api/benchmark":                  # metrics over the held-out test set (Architecture page)
+            src = parse_qs(u.query).get("source", ["auto"])[0]
+            ui, cli, kimi = os.path.join(HERE, "results_ui"), os.path.join(HERE, "results"), os.path.join(HERE, "results_kimi")
+            have = lambda d: os.path.exists(os.path.join(d, "results.jsonl"))
+            if src == "auto":                           # the headline: Kimi K3 vs Kimi K3 + ContextRelay, once it exists
+                cands = [d for d in (ui, cli) if have(d)]
+                d = kimi if have(kimi) else max(cands, key=lambda d: os.path.getmtime(os.path.join(d, "results.jsonl"))) if cands else ui
+            else:
+                d = {"cli": cli, "kimi": kimi}.get(src, ui)
+            data = bench.compute(d, SETTINGS["prices"], model_prices=bench.load_model_prices(os.path.join(HERE, "model_prices.json")))
+            data.update(source=os.path.basename(d), status=BENCH.status(),
+                        test_tasks=len([t for t in TASKS if t["split"] == "test"]))
+            return self._send(200, data)
         self._send(404, {"error": "not found"})
 
     def do_POST(self):
@@ -271,6 +358,23 @@ class Handler(BaseHTTPRequestHandler):
             if not key:
                 return self._send(400, {"error": "Paste your API key first."})
             return self._send(200, list_models(key))
+        if u.path == "/api/benchmark/run":
+            if body.get("stop"):
+                BENCH.stop(); return self._send(200, {"ok": True, "status": BENCH.status()})
+            pols = [p for p in body.get("policies", []) if p in POLICIES]
+            if not pols:
+                return self._send(400, {"error": "Pick at least one policy."})
+            with LOCK:
+                cfg = lane_cfg("right")
+            problem = ready(cfg)
+            if problem:
+                return self._send(400, {"error": problem})
+            n = max(1, min(int(body.get("n") or 20), 100))
+            tasks = bench.pick_tasks([t for t in TASKS if t["split"] == "test"], n)
+            client = OpenAI(base_url=cfg["base_url"], api_key=cfg["key"] or "EMPTY", max_retries=4, timeout=180)
+            ok = BENCH.start(os.path.join(HERE, "results_ui"), tasks, pols, client, cfg["model"], SHOP,
+                             concurrency=max(1, min(int(body.get("concurrency") or 4), 8)))
+            return self._send(200 if ok else 409, {"ok": ok, "status": BENCH.status(), "error": None if ok else "A benchmark is already running."})
         self._send(404, {"error": "not found"})
 
     def settings(self, body):
@@ -325,15 +429,22 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        start = {"kind": "start", "task": task["id"], "question": task["question"], "gold": task.get("answer"), "policies": pol}
+        sess = get_session(qs.get("sid", [""])[0], pol, cfgs)
+        if not sess["lock"].acquire(blocking=False):
+            self.wfile.write(b'data: {"kind": "busy"}\n\n'); return
+        sess["turns"] += 1
+        start = {"kind": "start", "sid": sess["sid"], "user_turn": sess["turns"], "task": task["id"], "question": task["question"],
+                 "gold": task.get("answer"), "policies": pol}
         self.wfile.write(f"data: {json.dumps(start)}\n\n".encode())
-        q, t0, running = queue.Queue(), time.perf_counter(), 0
+        q, t0 = queue.Queue(), time.perf_counter()
+        workers = []
         for lane in ("left", "right"):
             problem = ready(cfgs[lane])
             if problem:
                 q.put({"lane": lane, "kind": "error", "message": problem}); q.put({"lane": lane, "kind": "done"})
             else:
-                threading.Thread(target=run_lane, args=(lane, cfgs[lane], task, pol[lane], q, t0), daemon=True).start()
+                th = threading.Thread(target=run_lane, args=(lane, cfgs[lane], task, sess, q, t0), daemon=True); th.start(); workers.append(th)
+        threading.Thread(target=lambda: ([w.join() for w in workers], sess["lock"].release()), daemon=True).start()
         done = 0
         try:
             while done < 2:

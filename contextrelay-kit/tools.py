@@ -79,6 +79,10 @@ SHOP_TOOLS = [
         "(kitchen, outdoor, office, home, fitness).", {"query": S, "category": S}),
     _fn("submit_answer", "Submit the final answer. Call this exactly once when done.", {"answer": S}, ["answer"]),
 ]
+FORK_TOOL = _fn("fork", "Answer several independent sub-questions in parallel helper branches. Use it when the same lookup "
+                "is needed for several entities (e.g. each customer's delivered spend). Each sub-question must be "
+                "self-contained (include ids, status, month). Returns one short answer per sub-question.",
+                {"questions": {"type": "array", "items": S}}, ["questions"])
 EXPAND_TOOL = _fn("expand", "Get stored rows of an earlier tool result by its ref id. "
                   "Optionally pick fields, and filter to rows whose text contains a value.",
                   {"ref_id": S, "fields": {"type": "array", "items": S}, "contains": S,
