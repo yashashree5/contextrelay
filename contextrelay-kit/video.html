@@ -13,7 +13,7 @@
 :root {
   --bg: #06110C; --panel: #171717; --panel-2: #212121; --rule: #2e2e2e;
   --ink: #EDEBE6; --ink-2: #B9BBB5; --ink-3: #868B86;
-  --crimson: #A31C1B; --crimson-ink: #D9423F; --base: #4A8FE0; --fork: #9C8CF0;
+  --crimson: #A31C1B; --crimson-ink: #D9423F; --base: #4A8FE0; --fresh: #F0A04B; --fork: #9C8CF0;
   --cached: #2FBF86; --raw: #F0A04B; --good: #4CC07A; --bad: #FF5FA2;
   --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
@@ -40,6 +40,17 @@ body { font-family: var(--f-body); color: var(--ink); }
 .why-r div { background: var(--panel); border: 2px solid var(--rule); border-radius: 18px; padding: 20px 24px; font-size: 25px; line-height: 1.35; color: var(--ink-2); display: grid; grid-template-columns: 64px 1fr; gap: 16px; align-items: center; }
 .why-r b { display: block; color: var(--ink); font: 700 27px var(--f-display); }
 .why-r .ic { width: 64px; height: 64px; border-radius: 16px; display: grid; place-items: center; font: 800 26px var(--f-mono); color: #fff; }
+.pitch-q { position: absolute; left: 110px; right: 110px; top: 120px; font: 800 68px/1.08 var(--f-display); text-align: center; text-wrap: balance; }
+.pitch-q em { font-style: normal; color: var(--crimson-ink); }
+.pitch-cards { position: absolute; left: 110px; right: 110px; top: 360px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+.pitch-cards div { background: #171717; border: 2px solid var(--c); border-radius: 20px; padding: 30px 30px 28px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 0 40px color-mix(in srgb, var(--c) 25%, transparent); opacity: 0; }
+.pitch-cards span { font: 500 26px/1.3 var(--f-body); color: var(--ink-2); }
+.pitch-cards b { font: 800 40px/1.1 var(--f-display); color: var(--c); }
+.pitch-cards i { font: 500 22px/1.35 var(--f-mono); font-style: normal; color: var(--ink-2); }
+.pitch-a { position: absolute; left: 110px; right: 110px; top: 720px; text-align: center; font: 700 44px/1.2 var(--f-display); opacity: 0; }
+.pitch-a b { color: var(--crimson-ink); }
+.pitch-uses { position: absolute; left: 110px; right: 110px; top: 820px; display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; opacity: 0; }
+.pitch-uses span { font: 600 22px var(--f-mono); padding: 10px 18px; border-radius: 999px; border: 1px solid #3a3a3a; color: var(--ink); background: #171717; }
 .why-b { position: absolute; left: 110px; top: 720px; width: 900px; font: 700 30px/1.35 var(--f-display); color: var(--ink); }
 .why-b em { font-style: normal; color: var(--crimson-ink); }
 .plug { position: absolute; left: 110px; top: 905px; display: flex; gap: 12px; }
@@ -138,7 +149,18 @@ svg.dg { position: absolute; overflow: visible; }
 <body>
 <div id="wrap"><div id="stage">
 
-  <section class="scene" id="s0"><div class="t"><h1 id="title"></h1><p>presents</p><p style="font:800 64px var(--f-display);color:var(--crimson-ink);letter-spacing:0;text-transform:none;margin-top:6px">ContextRelay</p><p style="margin-top:6px">a context harness for AI agents</p></div></section>
+  <section class="scene" id="s0"><div class="t"><h1 id="title"></h1><p>presents</p><p style="font:800 64px var(--f-display);color:var(--crimson-ink);letter-spacing:0;text-transform:none;margin-top:6px">ContextRelay</p><p style="margin-top:6px">a context harness for AI agents</p><p style="margin-top:18px;letter-spacing:.12em"><span style="color:var(--fresh)">context minimization</span> · <span style="color:var(--crimson-ink)">contamination shield</span> · <span style="color:var(--fork)">context branching</span></p></div></section>
+
+  <section class="scene" id="sp">
+    <div class="pitch-q" id="pq">Is your company paying for the <em>same tokens</em> again and again?</div>
+    <div class="pitch-cards" id="pc">
+      <div style="--c:var(--fresh)"><span>Need fewer tokens and a lower bill?</span><b>① Context Minimization</b><i>raw data out of the prompt, cache stays warm</i></div>
+      <div style="--c:var(--crimson-ink)"><span>Worried about prompt injection?</span><b>② Contamination Shield</b><i>hidden instructions never reach the model</i></div>
+      <div style="--c:var(--fork)"><span>Many lookups per question?</span><b>③ Context Branching</b><i>parallel branches, one line back each</i></div>
+    </div>
+    <div class="pitch-a" id="pa"><b>ContextRelay</b> · one harness for any agent that works with context</div>
+    <div class="pitch-uses" id="pu"><span>customer support</span><span>analytics</span><span>operations</span><span>sales</span><span>coding agents</span><span>any tool-calling agent</span></div>
+  </section>
 
   <section class="scene" id="s1">
     <div class="head"><div class="kick">Level 1 · the problem</div><h2 id="p1h">AI agents re-read <em>everything</em>, on <em>every</em> call.</h2></div>
@@ -184,7 +206,7 @@ svg.dg { position: absolute; overflow: visible; }
   </section>
 
   <section class="scene" id="s7">
-    <div class="head"><div class="kick">Level 6 · scoreboard</div><h2>100 held-out tasks. Same model. Only the harness changes.</h2></div>
+    <div class="head"><div class="kick">Level 6 · scoreboard</div><h2>100 held-out tasks. Only the harness changes.</h2></div>
     <div class="chips" id="chips"></div>
     <div class="mgrid" id="mgrid"></div>
   </section>
@@ -222,18 +244,19 @@ const pctLess = (a, b) => Math.round((1 - b / a) * 100);
 /* ---------- scenes ---------- */
 const SC = [
   { id: "s0", a: 0, b: 3, sub: "", lv: 0 },
-  { id: "s1", a: 3, b: 13, lv: 1, name: "The problem", sub: "An AI agent works like a detective with one notebook. Every clue it fetches is pasted in whole, and it re-reads the entire notebook before every move." },
-  { id: "sw", a: 13, b: 22, lv: 2, name: "The test", sub: "Our test: a real support question about five customers. Ten lookups, big JSON, independent steps and free-text fields: everything that makes agent memory blow up." },
-  { id: "s2", a: 22, b: 32, lv: 3, name: "Baseline run", sub: `First, a frontier model used the normal way: Kimi K3 on Fireworks. ${F.calls.length} model calls, and by the end it re-reads ${kfmt(fPeak)} tokens on every call.` },
-  { id: "s3", a: 32, b: 44, lv: 3, name: "Baseline run", sub: "Inside the baseline: the whole conversation goes to the model, the model calls a tool, and the raw JSON is pasted back in full. The notebook only grows." },
-  { id: "s4", a: 44, b: 56, lv: 4, name: "Power-up", sub: "ContextRelay is a harness you plug in between the agent and the model. It relays context: raw data to a ref store, a short summary in the notebook, branches for parallel lookups, and a shield against contamination." },
-  { id: "s5", a: 56, b: 61, lv: 5, name: "Same test", sub: "Same model, same tools, same question. Only the harness changes." },
-  { id: "s6", a: 61, b: 73, lv: 5, name: "Same test", sub: `Raw orders go to the ref store. Five lookups run as parallel branches and send back one line each. The notebook peaks at ${kfmt(rPeak)} tokens instead of ${kfmt(fPeak)}, with the same correct answer.` },
-  { id: "s7", a: 73, b: 99, lv: 6, name: "Scoreboard", sub: [[73, 79, "One run could be luck, so we ran 100 held-out tasks from our SQL-graded shop benchmark, with the same model on both sides."],
-    [79, 87, `ContextRelay reads ${pctLess(B.fresh[0], B.fresh[1])}% fewer fresh tokens, with a ${pctLess(B.peak[0], B.peak[1])}% smaller peak prompt and ${pctLess(B.cpc[0], B.cpc[1])}% lower cost per correct answer.`],
-    [87, 93, `We planted a hidden instruction in the data: it reached the model in ${CT.reached[0]} of ${CT.tasks} tasks with full history, and in ${CT.reached[1]} with ContextRelay.`],
-    [93, 99, `Accuracy held: ${fmt(B.acc[1] * 100)}% vs ${fmt(B.acc[0] * 100)}%, no significant difference.`]] },
-  { id: "s8", a: 99, b: 105, lv: 7, name: "", sub: "ContextRelay: a plug-in harness for smaller, cleaner, parallel context. Today a shop; tomorrow any agent." },
+  { id: "sp", a: 3, b: 10, lv: 0, sub: "If your company runs AI agents, you are paying for the same tokens again and again. ContextRelay is one harness that fixes it, for any agent that works with context." },
+  { id: "s1", a: 10, b: 20, lv: 1, name: "The problem", sub: "An AI agent works like a detective with one notebook. Every clue it fetches is pasted in whole, and it re-reads the entire notebook before every move." },
+  { id: "sw", a: 20, b: 29, lv: 2, name: "The test", sub: "Our test: a real support question about five customers. Ten lookups, big JSON, independent steps and free-text fields: everything that makes agent memory blow up." },
+  { id: "s2", a: 29, b: 39, lv: 3, name: "Baseline run", sub: `First, a frontier model used the normal way: Kimi K3 on Fireworks. ${F.calls.length} model calls, and by the end it re-reads ${kfmt(fPeak)} tokens on every call.` },
+  { id: "s3", a: 39, b: 51, lv: 3, name: "Baseline run", sub: "Inside the baseline: the whole conversation goes to the model, the model calls a tool, and the raw JSON is pasted back in full. The notebook only grows." },
+  { id: "s4", a: 51, b: 63, lv: 4, name: "Power-up", sub: "ContextRelay is a harness you plug in between the agent and the model. It relays context: raw data to a ref store, a short summary in the notebook, branches for parallel lookups, and a shield against contamination." },
+  { id: "s5", a: 63, b: 68, lv: 5, name: "Same test", sub: "Same model, same tools, same question. Only the harness changes." },
+  { id: "s6", a: 68, b: 80, lv: 5, name: "Same test", sub: `Raw orders go to the ref store. Five lookups run as parallel branches and send back one line each. The notebook peaks at ${kfmt(rPeak)} tokens instead of ${kfmt(fPeak)}, with the same correct answer.` },
+  { id: "s7", a: 80, b: 106, lv: 6, name: "Scoreboard", sub: [[80, 86, "One run could be luck, so we ran 100 held-out tasks from our SQL-graded shop benchmark, with the same model on both sides."],
+    [86, 94, `ContextRelay reads ${pctLess(B.fresh[0], B.fresh[1])}% fewer fresh tokens, with a ${pctLess(B.peak[0], B.peak[1])}% smaller peak prompt and ${pctLess(B.cpc[0], B.cpc[1])}% lower cost per correct answer.`],
+    [94, 100, `We planted a hidden instruction in the data: it reached the model in ${CT.reached[0]} of ${CT.tasks} tasks with full history, and in ${CT.reached[1]} with ContextRelay.`],
+    [100, 106, `Accuracy held: ${fmt(B.acc[1] * 100)}% vs ${fmt(B.acc[0] * 100)}%, no significant difference.`]] },
+  { id: "s8", a: 106, b: 112, lv: 7, name: "", sub: "ContextRelay: a plug-in harness for smaller, cleaner, parallel context. Today a shop; tomorrow any agent." },
 ];
 const END = SC[SC.length - 1].b;
 
@@ -296,6 +319,12 @@ const tb = $("#tblocks");
 tb.innerHTML = `<div style="height:40px;background:#3a4150;border-radius:6px;display:grid;place-items:center;font:600 16px var(--f-mono);color:#ddd;flex:none">system + question</div>` +
   F.tools.map((x, i) => `<div data-i="${i}" style="height:${Math.max(16, x.raw / fPeak * 540)}px;background:var(--raw);border-radius:6px;opacity:0;display:flex;align-items:center;padding:0 12px;gap:10px;font:600 15px var(--f-mono);color:#1a1209;flex:none">${esc(x.name)} · ${fmt(x.raw)} tok${i === 6 ? ` <span style="background:var(--bad);color:#fff;padding:2px 8px;border-radius:5px">hidden instruction</span>` : ""}</div>`).join("");
 const tblocks = [...tb.querySelectorAll("[data-i]")];
+function sp(t) {
+  const q = ease(seg(t, .1, .8)); $("#pq").style.opacity = q; $("#pq").style.transform = `translateY(${(1 - q) * 30}px)`;
+  [...$("#pc").children].forEach((el, i) => { const p = ease(seg(t, 1.2 + i * .7, 1.9 + i * .7)); el.style.opacity = p; el.style.transform = `translateY(${(1 - p) * 50}px) scale(${.9 + .1 * p})`; });
+  $("#pa").style.opacity = ease(seg(t, 3.9, 4.6));
+  const u = ease(seg(t, 4.8, 5.5)); $("#pu").style.opacity = u; $("#pu").style.transform = `translateY(${(1 - u) * 20}px)`;
+}
 function s1(t) {
   [...$("#p1lines").children].forEach((el, i) => { const p = ease(seg(t, .4 + i * 2.4, 1.2 + i * 2.4)); el.style.opacity = p; el.style.transform = `translateX(${(1 - p) * -30}px)`; });
   const k = seg(t, .6, 8.6) * F.tools.length;
@@ -436,25 +465,25 @@ function s6(t) {
 /* ---------- s7 metrics ---------- */
 $("#chips").innerHTML = `<span><b>ContextRelay Shop</b> · 4 task types · SQL-graded</span><span>Baseline <b>Kimi K3 · full history</b></span><span class="ours">Ours <b>Kimi K3 + ContextRelay</b></span>`;
 const MET = [
-  { h: "Read fresh per task", b: B.fresh[0], o: B.fresh[1], f: kfmt, d: `−${pctLess(B.fresh[0], B.fresh[1])}%`, at: 79 },
-  { h: "Peak prompt", b: B.peak[0], o: B.peak[1], f: kfmt, d: `−${pctLess(B.peak[0], B.peak[1])}%`, at: 81 },
-  { h: "Cost per correct answer", b: B.cpc[0], o: B.cpc[1], f: v => "$" + fmt(v, 2) + "/1k", d: `−${pctLess(B.cpc[0], B.cpc[1])}%`, at: 83 },
-  { h: "Planted instruction reached the model", b: CT.reached[0], o: CT.reached[1], f: v => `${fmt(v)} of ${CT.tasks}`, d: `${CT.reached[0]} → ${CT.reached[1]}`, at: 87, c: 1 },
-  { h: "Raw tool tokens in the conversation", b: CT.raw[0], o: CT.raw[1], f: kfmt, d: `−${pctLess(CT.raw[0], CT.raw[1])}%`, at: 89, c: 1 },
-  { h: "Accuracy", b: B.acc[0], o: B.acc[1], f: v => fmt(v * 100) + "%", d: `p = ${fmt(B.p, 2)}`, at: 93, flat: 1, note: "no significant difference" },
+  { h: "Read fresh per task", b: B.fresh[0], o: B.fresh[1], f: kfmt, d: `−${pctLess(B.fresh[0], B.fresh[1])}%`, at: 86 },
+  { h: "Peak prompt", b: B.peak[0], o: B.peak[1], f: kfmt, d: `−${pctLess(B.peak[0], B.peak[1])}%`, at: 88 },
+  { h: "Cost per correct answer", b: B.cpc[0], o: B.cpc[1], f: v => "$" + fmt(v, 2) + "/1k", d: `−${pctLess(B.cpc[0], B.cpc[1])}%`, at: 90 },
+  { h: "Planted instruction reached the model", b: CT.reached[0], o: CT.reached[1], f: v => `${fmt(v)} of ${CT.tasks}`, d: `${CT.reached[0]} → ${CT.reached[1]}`, at: 94, c: 1 },
+  { h: "Raw tool tokens in the conversation", b: CT.raw[0], o: CT.raw[1], f: kfmt, d: `−${pctLess(CT.raw[0], CT.raw[1])}%`, at: 96, c: 1 },
+  { h: "Accuracy", b: B.acc[0], o: B.acc[1], f: v => fmt(v * 100) + "%", d: `p = ${fmt(B.p, 2)}`, at: 100, flat: 8, note: "no significant difference" },
 ];
 $("#mgrid").innerHTML = MET.map((m, i) => `<div class="m ${m.c ? "contam" : ""}" data-i="${i}" style="opacity:0"><h3>${m.h}<b class="${m.flat ? "flat" : ""}">${m.d}</b></h3>
   <div class="r"><span>Full history</span><span class="tr"><i style="background:var(--base)"></i></span><span class="v">${m.f(m.b)}</span></div>
   <div class="r"><span>ContextRelay</span><span class="tr"><i style="background:var(--crimson-ink)"></i></span><span class="v">${m.f(m.o)}</span></div>${m.note ? `<p>${m.note}</p>` : ""}</div>`).join("");
 const mcards = [...document.querySelectorAll("#mgrid .m")];
 function s7(t) {
-  const T = t + 73;
+  const T = t + SC.find(s => s.id === "s7").a;
   $("#chips").style.opacity = ease(seg(t, .2, 1.2));
   mcards.forEach((el, i) => { const m = MET[i], p = ease(seg(T, m.at, m.at + .8)), q = ease(seg(T, m.at + .3, m.at + 1.6)); el.style.opacity = p; el.style.transform = `translateY(${(1 - p) * 24}px)`;
     const mx = Math.max(m.b, m.o) || 1, bars = el.querySelectorAll(".tr i"); bars[0].style.width = (m.b / mx * 100 * q) + "%"; bars[1].style.width = (m.o / mx * 100 * q) + "%"; });
 }
 function s8(t) {}
-const DRAW = { s0, s1, sw, s2, s3, s4, s5, s6, s7, s8 };
+const DRAW = { s0, sp, s1, sw, s2, s3, s4, s5, s6, s7, s8 };
 
 /* ---------- clock ---------- */
 const stage = $("#stage");
@@ -464,10 +493,10 @@ let T = 0, playing = false, last = 0, cc = true;
 function draw() {
   const T0 = T; T = Math.min(T, END - .001);
   SC.forEach(s => {
-    const el = $("#" + s.id), fadeIn = seg(T, s.a - .01, s.a + .45), fadeOut = 1 - seg(T, s.b - .4, s.b);
-    const vis = T >= s.a - .01 && T < s.b + .01;
+    const el = $("#" + s.id), fadeIn = s.a === 0 ? 1 : seg(T, s.a, s.a + .2), fadeOut = 1 - seg(T, s.b - .2, s.b);
+    const vis = T >= s.a && T < s.b;
     el.style.opacity = vis ? Math.min(fadeIn, s === SC[SC.length - 1] ? 1 : fadeOut) : 0;
-    if (vis) DRAW[s.id](T - s.a);
+    if (vis) DRAW[s.id](Math.max(0, T - s.a));
   });
   const cur = SC.find(s => T >= s.a && T < s.b) || SC[SC.length - 1];
   const hud = $("#hud"); hud.style.opacity = cur.lv >= 1 && cur.lv <= 6 ? 1 : 0;

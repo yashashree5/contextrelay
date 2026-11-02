@@ -4,7 +4,7 @@ Paste everything below the line into the video tool.
 
 ---
 
-**Make a 100–110 second explainer video. No voice-over and no narration. Light electronic background music only.**
+**Make a 110–115 second explainer video. No voice-over and no narration. Light electronic background music only.**
 All meaning is carried by on-screen text and animation.
 
 **Title:** ContextRelay: a harness for AI agents. **Team:** Silicon Squad.
@@ -24,6 +24,15 @@ and a vault for the ref store.
 ## Scene 0 · Title (0:00–0:03)
 - Logo: a red rounded square, then the word **ContextRelay** pops in letter by letter.
 - Subtitle: **"Silicon Squad presents"**.
+
+## Scene 0b · The pitch (0:03–0:10)
+- Big headline: **"Is your company paying for the same tokens again and again?"**
+- Three glowing cards slide up one by one:
+  - Orange card: "Need fewer tokens and a lower bill?" → **① Context Minimization**
+  - Red card: "Worried about prompt injection?" → **② Contamination Shield**
+  - Purple card: "Many lookups per question?" → **③ Context Branching**
+- Then: **"ContextRelay · one harness for any agent that works with context"**
+- Use-case chips pop in: customer support · analytics · operations · sales · coding agents · any tool-calling agent.
 
 ## Scene 1 · LEVEL 1: The problem (0:03–0:13)
 - A robot agent asks a shop's tools questions. Each answer comes back as a big **crate of JSON** and lands in the
