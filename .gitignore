@@ -1,0 +1,19 @@
+# secrets
+.env
+*.key
+
+# python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# generated (rebuild with: python shop.py)
+contextrelay-kit/shop.db
+
+# private planning docs and the original zip: kept out of the public repo
+*.pdf
+*.zip
+ContextRelay_Handoff.md
+
+# NOTE: results/ is NOT ignored. Commit the real run as evidence; delete mock results before committing.

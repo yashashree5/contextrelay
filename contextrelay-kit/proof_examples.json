@@ -1,0 +1,49 @@
+{
+  "_source": "ContextRelay: Proof by Example (Nov 2, 2026). ESTIMATES, not measured results: kit tool output sizes at ~4 chars/token plus ~25 tokens per tool call, assuming the server caches every unchanged prefix perfectly.",
+  "examples": [
+    {
+      "id": "est-1",
+      "title": "Example 1 · short task, 4 tool calls",
+      "question": "Look at Owen Berg's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item?",
+      "gold": "56",
+      "kit_task": "cheaper_in_category-0",
+      "tools": [
+        {"name": "find_customers", "detail": "Owen Berg", "raw": 81, "summary": null},
+        {"name": "list_orders", "detail": "Owen Berg", "raw": 2354, "summary": null},
+        {"name": "get_order", "detail": "latest order", "raw": 300, "summary": null},
+        {"name": "search_products", "detail": "item's category", "raw": 3443, "summary": null}
+      ],
+      "turns": {
+        "full":         [[110, 110], [216, 106], [2595, 2379], [2920, 325], [6388, 3468]],
+        "truncate":     [[110, 110], [216, 106], [2595, 2379], [2841, 2731], [3957, 3820]],
+        "relay_append": [[110, 110], [162, 52], [548, 386], [681, 133], [1274, 593]]
+      },
+      "notes": []
+    },
+    {
+      "id": "est-2",
+      "title": "Example 2 · long task, 9 tool calls",
+      "question": "Of the customers in Boston whose first name starts with 'L', find the one with the highest total spend on delivered orders. Take the most expensive item in that customer's most recent order. How many products in that item's category cost less than it?",
+      "gold": "53",
+      "kit_task": null,
+      "tools": [
+        {"name": "find_customers", "detail": "Boston", "raw": 3040, "summary": 387},
+        {"name": "list_orders", "detail": "delivered · Liam Kowalski", "raw": 1592, "summary": 288},
+        {"name": "list_orders", "detail": "delivered · Lena Berg", "raw": 419, "summary": 169},
+        {"name": "list_orders", "detail": "delivered · Lily Tanaka", "raw": 1305, "summary": 288},
+        {"name": "list_orders", "detail": "delivered · Liam Rossi", "raw": 1903, "summary": 355},
+        {"name": "list_orders", "detail": "delivered · Liam Costa", "raw": 891, "summary": 284},
+        {"name": "list_orders", "detail": "all · top spender", "raw": 3128, "summary": 366},
+        {"name": "get_order", "detail": "latest order", "raw": 174, "summary": 69},
+        {"name": "search_products", "detail": "outdoor", "raw": 3415, "summary": 537}
+      ],
+      "turns": {
+        "full":         [[118, 118], [3183, 3065], [4800, 1617], [5244, 444], [6574, 1330], [8502, 1928], [9418, 916], [12571, 3153], [12770, 199], [16210, 3440]],
+        "truncate":     [[118, 118], [3183, 3065], [4800, 1617], [2206, 2088], [1946, 1801], [3457, 3285], [3070, 2871], [4322, 4096], [3632, 3379], [3946, 3666]],
+        "relay_append": [[118, 118], [530, 412], [843, 313], [1037, 194], [1350, 313], [1730, 380], [2039, 309], [2430, 391], [2524, 94], [3086, 562]]
+      },
+      "notes": ["Relay-rewrite totals 28,811 sent / 18,616 not cached; the estimate gives no per-call split, so it has no lane here.",
+                "Not a kit task yet: it needs a long-task template before it can be run live."]
+    }
+  ]
+}

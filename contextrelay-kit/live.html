@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ContextRelay Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: prompt composer, then two mirrored lanes. Each lane shows the prompt as a 3D stack of labeled message blocks
+   (green = reused from cache, coral = read fresh, red = edited), a step strip that lights up, live meters and the feed.
+   Race bars below show how much ContextRelay saved on every metric. */
+:root {
+  color-scheme: dark;
+  --bg: #101218; --panel: #171a22; --panel-2: #1f232d; --rule: #2b303c;
+  --ink: #ecebe6; --ink-2: #b6b9c6; --ink-3: #868a9c;
+  --s-full: #3987e5; --s-truncate: #d95926; --s-relay_rewrite: #199e70; --s-relay_append: #c98500; --s-frontier: #d55181;
+  --cached: #2fbf86; --fresh: #ff7a52; --edited: #ff4d6d; --saved: #2fbf86;
+  --good: #46b06a; --bad: #e66767; --glow: rgba(201,133,0,.16); --hatch: rgba(236,235,230,.07);
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f2f3f6; --panel: #ffffff; --panel-2: #e9ebf0; --rule: #d5d8e0; --ink: #14161c; --ink-2: #474b59; --ink-3: #686c7c;
+    --s-full: #2a78d6; --s-truncate: #eb6834; --s-relay_rewrite: #1baf7a; --s-relay_append: #d99400; --s-frontier: #e87ba4;
+    --cached: #12996a; --fresh: #e8582e; --edited: #d6264a; --saved: #12996a;
+    --good: #1f7a3d; --bad: #c4302b; --glow: rgba(237,161,0,.14); --hatch: rgba(20,22,28,.06);
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f2f3f6; --panel: #ffffff; --panel-2: #e9ebf0; --rule: #d5d8e0; --ink: #14161c; --ink-2: #474b59; --ink-3: #686c7c;
+  --s-full: #2a78d6; --s-truncate: #eb6834; --s-relay_rewrite: #1baf7a; --s-relay_append: #d99400; --s-frontier: #e87ba4;
+  --cached: #12996a; --fresh: #e8582e; --edited: #d6264a; --saved: #12996a;
+  --good: #1f7a3d; --bad: #c4302b; --glow: rgba(237,161,0,.14); --hatch: rgba(20,22,28,.06);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 40px; }
+.wrap { max-width: 1480px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+h1, h2, h3 { font-family: var(--f-display); margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+h2 { font-size: 22px; } h3 { font-size: 16px; }
+.mono, .num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.eyebrow { font: 600 11px/1.2 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.muted { color: var(--ink-2); } .faint { color: var(--ink-3); }
+button, select, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--s-relay_append); outline-offset: 2px; }
+
+.top { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; padding-block: 16px 0; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.mark { width: 28px; height: 28px; border-radius: 8px; background: conic-gradient(from 200deg, var(--s-full), var(--s-relay_append), var(--s-full)); position: relative; }
+.mark::after { content: ""; position: absolute; inset: 7px; border-radius: 4px; background: var(--bg); }
+.brand b { font: 800 20px var(--f-display); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: 500 12px/1 var(--f-mono); padding: 7px 10px; border: 1px solid var(--rule); border-radius: 999px; color: var(--ink-2); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.chip strong { color: var(--ink); font-weight: 600; }
+.chip.mock { border-style: dashed; color: var(--ink); background: repeating-linear-gradient(135deg, var(--hatch) 0 6px, transparent 6px 12px); }
+.chip.live { border-color: var(--good); color: var(--good); }
+.chip.warn { border-color: var(--bad); color: var(--bad); }
+.btn { border: 1px solid var(--rule); background: var(--panel-2); border-radius: 10px; padding: 10px 18px; cursor: pointer; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.btn:hover { border-color: var(--ink-3); }
+.btn.primary { background: var(--s-relay_append); border-color: transparent; color: #14161c; font-size: 15px; padding: 12px 22px; }
+.btn.small { padding: 8px 12px; font-size: 13px; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.settings { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 16px; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px 18px; align-items: end; }
+.settings h2 { grid-column: 1 / -1; font-size: 18px; }
+.settings .field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink-3); min-width: 0; }
+.settings input[type=password], .settings input[type=text], .settings input[type=number], .settings select { background: var(--panel-2); border: 1px solid var(--rule); border-radius: 8px; padding: 9px 11px; font: 14px var(--f-mono); color: var(--ink); width: 100%; min-width: 0; }
+.settings .keyrow2 { display: flex; gap: 8px; }
+.settings .prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.settings .row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.settings .saved { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 18px; font: 13px var(--f-mono); color: var(--ink-2); padding: 10px 12px; background: var(--panel-2); border-radius: 8px; }
+.settings .saved b { color: var(--ink); }
+.status { font: 13px var(--f-mono); } .status.ok { color: var(--good); } .status.bad { color: var(--bad); }
+
+.composer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 14px; background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; }
+.composer textarea { width: 100%; min-height: 64px; resize: vertical; background: var(--panel-2); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; font-size: 16px; line-height: 1.45; }
+.composer .actions { display: flex; flex-direction: column; gap: 8px; }
+.composer .opts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-size: 12px; color: var(--ink-3); }
+.composer .opts label { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.composer select { background: var(--panel-2); border: 1px solid var(--rule); border-radius: 8px; padding: 6px 9px; max-width: 100%; color: var(--ink); font-size: 13px; }
+.goldline { font: 12px var(--f-mono); color: var(--ink-3); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-size: 13px; color: var(--ink-2); padding: 10px 14px; background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.sq { width: 14px; height: 14px; border-radius: 3px; display: inline-block; flex: none; }
+.sq.cached { background: var(--cached); } .sq.fresh { background: var(--fresh); }
+.sq.edited { background: transparent; border: 2px solid var(--edited); }
+.sq.vault { background: transparent; border: 2px dashed var(--s-relay_append); }
+
+.arena { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.lane { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.lane.ours { box-shadow: 0 0 0 1px color-mix(in srgb, var(--s-relay_append) 40%, transparent); }
+.lanehead { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+.lanehead .who { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.lanehead h2 { font-size: 19px; }
+.lanehead .model { font: 11px var(--f-mono); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40ch; }
+.dot { width: 11px; height: 11px; border-radius: 50%; flex: none; display: inline-block; }
+.pill { display: inline-flex; gap: 6px; align-items: center; font: 600 11px/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; padding: 6px 9px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; color: var(--ink-3); }
+.pill.run { color: var(--s-relay_append); }
+.pill.run::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: blink 1s infinite; }
+.pill.pass { color: var(--good); } .pill.fail, .pill.err { color: var(--bad); } .pill.done { color: var(--ink-2); }
+@keyframes blink { 50% { opacity: .2; } }
+
+.stage { position: relative; background: radial-gradient(110% 90% at 50% 0%, var(--glow), transparent 65%), var(--panel); }
+.stage canvas { display: block; width: 100%; height: 400px; cursor: grab; touch-action: pan-y; }
+.labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lbl { position: absolute; font: 600 11px/1.25 var(--f-mono); white-space: nowrap; color: var(--ink); text-shadow: 0 1px 2px var(--bg), 0 0 6px var(--bg); }
+.lbl small { display: block; font-weight: 400; color: var(--ink-3); }
+.lbl.blk { transform: translate(8px, -50%); display: flex; gap: 6px; align-items: center; }
+.lbl.blk i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.lbl.blk.edited { color: var(--edited); }
+.lbl.ctr { transform: translate(-50%, -100%); text-align: center; }
+.lbl.cache { transform: translate(8px, -50%); color: var(--cached); font-weight: 600; }
+.lbl.crate { transform: translate(-50%, -100%); color: var(--ink-2); font-weight: 400; text-align: center; }
+.callno { position: absolute; right: 12px; top: 10px; text-align: right; }
+.callno .num, .stacktotal .num { font-size: 26px; font-weight: 600; line-height: 1; }
+.stacktotal { position: absolute; left: 12px; top: 10px; }
+.glfail { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--ink-2); font-size: 13px; }
+
+.caption { padding: 10px 14px; font-size: 14px; color: var(--ink); background: var(--panel-2); border-top: 1px solid var(--rule); min-height: 44px; }
+.caption b { color: var(--s-relay_append); }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 10px 14px; list-style: none; margin: 0; border-top: 1px solid var(--rule); }
+.steps li { font-size: 12px; line-height: 1.3; padding: 8px 9px; border-radius: 8px; border: 1px solid var(--rule); color: var(--ink-3); transition: all .25s; }
+.steps li b { display: block; font: 600 10px var(--f-mono); letter-spacing: .08em; color: var(--ink-3); margin-bottom: 2px; }
+.steps li.on { border-color: var(--s-relay_append); color: var(--ink); background: var(--glow); transform: translateY(-2px); }
+.steps li.on b { color: var(--s-relay_append); }
+.steps li.warn.on { border-color: var(--edited); background: color-mix(in srgb, var(--edited) 14%, transparent); }
+.steps li.warn.on b { color: var(--edited); }
+
+.meters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.meters div { padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.meters div:nth-child(n+5) { border-top: 1px solid var(--rule); }
+.meters div:not(:nth-child(4n+1)) { border-left: 1px solid var(--rule); }
+.meters .num { font-size: 20px; font-weight: 600; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
+.meters .eyebrow { font-size: 10px; letter-spacing: .08em; }
+.cachebar { height: 6px; background: var(--fresh); border-radius: 3px; position: relative; overflow: hidden; margin-top: 4px; }
+.cachebar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--cached); transition: width .5s cubic-bezier(.2,.8,.2,1); }
+
+.feed { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; height: 300px; overflow-y: auto; }
+.feed .empty { color: var(--ink-3); font-size: 13px; margin: auto; text-align: center; max-width: 36ch; }
+.msg { border-radius: 8px; padding: 9px 11px; font-size: 13px; animation: rise .4s cubic-bezier(.2,.8,.2,1) both; min-width: 0; }
+.msg.call { background: var(--panel-2); font: 12.5px/1.45 var(--f-mono); word-break: break-word; }
+.msg.call b { font-weight: 600; }
+.msg.tool { border: 1px solid var(--rule); }
+.msg.tool pre { margin: 6px 0 0; font: 11.5px/1.5 var(--f-mono); white-space: pre-wrap; word-break: break-all; color: var(--ink-2); max-height: 110px; overflow: hidden; position: relative; }
+.msg.tool pre.long::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(transparent, var(--panel)); }
+.msg .meta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font: 500 11px var(--f-mono); color: var(--ink-3); }
+.msg.edit { border: 1px solid var(--edited); color: var(--edited); font: 12px var(--f-mono); }
+.msg.expand { border: 1px dashed var(--s-relay_append); }
+.msg.answer { border: 1px solid var(--rule); background: var(--panel-2); font-size: 14px; }
+.msg.err { border: 1px solid var(--bad); font: 12px var(--f-mono); color: var(--bad); }
+.ref { color: var(--ink); background: var(--glow); border-radius: 4px; padding: 0 3px; font-weight: 600; }
+.sizebar { height: 4px; border-radius: 2px; background: var(--panel-2); margin-top: 6px; position: relative; overflow: hidden; }
+.sizebar i { position: absolute; left: 0; top: 0; bottom: 0; }
+@keyframes rise { from { opacity: .001; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.improve { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.improve .head { display: flex; justify-content: space-between; gap: 10px 20px; flex-wrap: wrap; align-items: baseline; }
+.race { display: flex; flex-direction: column; gap: 14px; }
+.rrow, .overall { display: grid; grid-template-columns: 150px minmax(0, 1fr) 130px; gap: 6px 16px; align-items: center; }
+.rname { font-weight: 600; font-size: 14px; }
+.rname small { display: block; font: 400 11px var(--f-mono); color: var(--ink-3); }
+.rbars { display: flex; flex-direction: column; gap: 6px; }
+.rbar { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; align-items: center; font: 12px var(--f-mono); color: var(--ink-2); }
+.rbar > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rtrack { position: relative; height: 18px; background: var(--panel-2); border-radius: 0 5px 5px 0; }
+.rtrack i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 0 5px 5px 0; transition: width .6s cubic-bezier(.2,.8,.2,1), left .6s cubic-bezier(.2,.8,.2,1); }
+.rtrack i.savedseg { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--saved) 60%, transparent) 0 5px, color-mix(in srgb, var(--saved) 22%, transparent) 5px 10px); outline: 1px dashed var(--saved); outline-offset: -1px; }
+.rtrack span { position: absolute; top: 50%; transform: translateY(-50%); font: 600 12px var(--f-mono); color: var(--ink); white-space: nowrap; transition: left .6s cubic-bezier(.2,.8,.2,1); padding-left: 8px; }
+.rdelta { font: 800 24px/1 var(--f-display); text-align: right; }
+.rdelta small { display: block; font: 500 11px var(--f-mono); color: var(--ink-3); margin-top: 3px; }
+.rdelta.good { color: var(--saved); } .rdelta.bad { color: var(--bad); } .rdelta.flat { color: var(--ink-3); }
+.overall { padding-top: 12px; border-top: 1px solid var(--rule); }
+.overall .meter { height: 26px; border-radius: 13px; background: var(--panel-2); position: relative; overflow: hidden; }
+.overall .meter i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 13px; background: linear-gradient(90deg, var(--fresh), var(--s-relay_append) 45%, var(--saved)); transition: width .8s cubic-bezier(.2,.8,.2,1); }
+.overall .meter em { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 12px var(--f-mono); font-style: normal; color: var(--ink); text-shadow: 0 1px 2px var(--bg); }
+
+.bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 14px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.keyrow { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); }
+.keyrow span { display: inline-flex; gap: 6px; align-items: center; }
+.sw { width: 14px; height: 0; border-top: 2px solid; display: inline-block; }
+.sw.dash { border-top-style: dashed; }
+svg.lc { width: 100%; height: auto; display: block; overflow: visible; }
+svg.lc text { fill: var(--ink-3); font: 10.5px var(--f-mono); }
+svg.lc .gridl { stroke: var(--rule); }
+.verdict { padding: 16px; border-radius: 14px; border: 1px solid var(--s-relay_append); background: var(--glow); display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: baseline; }
+.verdict .big { font: 800 34px/1 var(--f-display); letter-spacing: -.02em; }
+.verdict p { margin: 0; color: var(--ink-2); max-width: 75ch; }
+.verdict .stat { display: flex; flex-direction: column; }
+.how { font-size: 13px; color: var(--ink-2); }
+.how ol { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+
+@media (max-width: 1000px) { .bottom { grid-template-columns: 1fr; } .settings { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .arena { grid-template-columns: 1fr; }
+  .composer { grid-template-columns: 1fr; }
+  .composer .actions { flex-direction: row; }
+  .meters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .meters div:nth-child(n+3) { border-top: 1px solid var(--rule); }
+  .meters div:not(:nth-child(4n+1)) { border-left: 0; }
+  .meters div:nth-child(2n) { border-left: 1px solid var(--rule); }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stage canvas { height: 320px; }
+  .rrow, .overall { grid-template-columns: 1fr; }
+  .rdelta { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><b>ContextRelay Live</b></div>
+    <div class="chips" id="chips"><span class="chip">Connecting to the local server…</span></div>
+    <button class="btn small" id="setBtn" type="button" aria-expanded="false" aria-controls="settings">Settings</button>
+  </header>
+
+  <section class="settings" id="settings" hidden aria-label="Connection settings">
+    <h2>Fireworks connection</h2>
+    <div class="saved" id="savedNow"></div>
+    <label class="field" for="fwKey">API key · leave empty to keep the saved key
+      <span class="keyrow2"><input type="password" id="fwKey" autocomplete="off" spellcheck="false" placeholder="fw_..."><button class="btn small" type="button" id="showKey">Show</button></span>
+    </label>
+    <div class="field"><label for="fwModel">Model id · must support tool calling</label>
+      <span class="keyrow2"><input type="text" id="fwModel" list="modelOpts" spellcheck="false" placeholder="accounts/fireworks/models/..."><button class="btn small" type="button" id="findModels">Find models</button></span>
+      <datalist id="modelOpts"></datalist>
+      <select id="modelList" hidden aria-label="Tool-calling serverless models on Fireworks"></select>
+    </div>
+    <div class="field"><span>Prices, $ per 1M tokens: input · cached input · output</span>
+      <span class="prices"><input type="number" id="pIn" step="0.01" min="0" aria-label="Input price"><input type="number" id="pCached" step="0.01" min="0" aria-label="Cached input price"><input type="number" id="pOut" step="0.01" min="0" aria-label="Output price"></span>
+    </div>
+    <div class="row">
+      <label for="remember" style="display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--ink-2)"><input type="checkbox" id="remember"> Remember on this computer (saved to contextrelay-kit/.env, git-ignored)</label>
+    </div>
+    <div class="row">
+      <button class="btn primary" type="button" id="saveSet">Save and test</button>
+      <button class="btn small" type="button" id="useMock">Use mock model</button>
+      <button class="btn small" type="button" id="forgetKey">Forget key</button>
+      <span class="status" id="setStatus" role="status"></span>
+    </div>
+  </section>
+
+  <form class="composer" id="composer">
+    <label for="prompt" class="eyebrow" style="grid-column:1/-1">Prompt · both sides get exactly this</label>
+    <textarea id="prompt" placeholder="Ask anything the shop tools can answer: customers, orders, products. Or load a test task below."></textarea>
+    <div class="actions">
+      <button class="btn primary" id="runBtn" type="submit">Run both</button>
+      <button class="btn" id="stopBtn" type="button" disabled>Stop</button>
+    </div>
+    <div class="opts">
+      <label>Load a task <select id="sample"><option value="">Custom prompt (not graded)</option></select></label>
+      <label>Left policy <select id="leftPol"></select></label>
+      <label>Right policy <select id="rightPol"></select></label>
+      <span class="goldline" id="goldline"></span>
+    </div>
+  </form>
+
+  <div class="legend" aria-label="How to read the 3D view">
+    <b style="font-family:var(--f-display)">How to read it:</b>
+    <span>Each block is one message the model re-reads on every call</span>
+    <span><i class="sq cached"></i>Reused from cache (cheap, fast)</span>
+    <span><i class="sq fresh"></i>Read fresh (full price, slower)</span>
+    <span><i class="sq edited"></i>Edited later: breaks the cache above it</span>
+    <span><i class="sq vault"></i>Ref store: raw data kept outside the prompt</span>
+  </div>
+
+  <div class="arena">
+    <section class="lane" id="lane-left" aria-label="Baseline lane"></section>
+    <section class="lane ours" id="lane-right" aria-label="ContextRelay lane"></section>
+  </div>
+
+  <div class="verdict" id="verdict" hidden></div>
+
+  <section class="improve" aria-labelledby="h-imp">
+    <div class="head">
+      <div><div class="eyebrow">Live, this prompt</div><h2 id="h-imp">How much ContextRelay improved</h2></div>
+      <div class="keyrow" id="raceKey"></div>
+    </div>
+    <div class="race" id="race"></div>
+    <div class="overall">
+      <div class="rname">Overall<small>mean of the % saved above</small></div>
+      <div class="meter"><i id="overallBar" style="width:0"></i><em id="overallTxt">waiting for a run</em></div>
+      <div class="rdelta flat" id="overallNum">–</div>
+    </div>
+  </section>
+
+  <div class="bottom">
+    <div class="panel">
+      <h3>Input tokens per model call</h3>
+      <div class="keyrow" id="lineKey"></div>
+      <svg class="lc" id="lineChart" viewBox="0 0 420 240"></svg>
+    </div>
+    <div class="panel how">
+      <h3>What is happening behind the scenes</h3>
+      <ol>
+        <li>Every model call resends the <b>whole prompt</b>: system, tools, question and every earlier tool result.</li>
+        <li>The provider caches the start of the prompt. If nothing earlier changed, those tokens are <b style="color:var(--cached)">reused</b>; only new tokens are <b style="color:var(--fresh)">read fresh</b>.</li>
+        <li><b>Baseline</b> appends each raw JSON result, so the stack grows fast.</li>
+        <li><b>Truncate / relay-rewrite</b> edit older blocks, so everything above the edit is read fresh again.</li>
+        <li><b>ContextRelay</b> puts the raw JSON in the ref store and appends a short summary with a pointer, once. Nothing earlier changes, so the cache keeps working. The agent calls <span class="mono">expand(ref)</span> to get exact rows back.</li>
+      </ol>
+      <p class="faint" style="margin:6px 0 0;font-size:12px">Block sizes are estimated from message length (about 4 characters per token). The stack total, the cache line and every number on this page come from the provider's usage report.</p>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+"use strict";
+const $ = s => document.querySelector(s);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = (v, d = 0) => v == null || !isFinite(v) ? "–" : Number(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+const kfmt = v => v == null ? "–" : v >= 10000 ? fmt(v / 1000, 1) + "k" : fmt(v);
+const money = v => v == null ? "–" : v < 0.01 ? "$" + fmt(v, 5) : "$" + fmt(v, 4);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const LABEL = { full: "Full history", truncate: "Truncate", relay_rewrite: "Relay-rewrite", relay_append: "ContextRelay" };
+const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const TOK = chars => Math.round((chars || 0) / 4) + 20;            // message tokens ≈ chars/4 + per-message overhead
+let CFG = null, es = null, PEAK = 1500;
+
+const STEPS = {
+  full:          [["Read", "Model reads the whole prompt"], ["Call", "Model calls a shop tool"], ["Result", "Raw JSON comes back"], ["Append", "All of it is added to the prompt"]],
+  truncate:      [["Read", "Model reads the whole prompt"], ["Call", "Model calls a shop tool"], ["Append", "Raw JSON added to the prompt"], ["Edit", "Older results cut: cache breaks", "warn"]],
+  relay_rewrite: [["Read", "Model reads the whole prompt"], ["Call", "Model calls a shop tool"], ["Append", "Raw JSON added for now"], ["Edit", "Swapped for a summary next call: cache breaks", "warn"]],
+  relay_append:  [["Read", "Model reads the prompt"], ["Call", "Model calls a shop tool"], ["Store", "Raw JSON saved in the ref store"], ["Append", "Short summary + pointer added, never edited"]],
+};
+
+/* ---------------- one lane ---------------- */
+class Lane {
+  constructor(id) {
+    this.id = id; this.root = $("#lane-" + id);
+    this.root.innerHTML = `
+      <div class="lanehead">
+        <div class="who"><i class="dot" data-k="dot"></i><div><h2 data-k="title"></h2><div class="model" data-k="model"></div></div></div>
+        <span class="pill" data-k="pill">idle</span>
+      </div>
+      <div class="stage"><canvas></canvas><div class="labels"></div>
+        <div class="stacktotal"><div class="eyebrow">Prompt this call</div><div class="num" data-k="stack">0</div></div>
+        <div class="callno"><div class="eyebrow">Model call</div><div class="num" data-k="callno">0</div></div></div>
+      <div class="caption" data-k="caption">Waiting for a prompt. Press Run both.</div>
+      <ol class="steps" data-k="steps"></ol>
+      <div class="meters">
+        <div><span class="eyebrow">Total sent</span><span class="num" data-k="m-sent">0</span></div>
+        <div><span class="eyebrow">Read fresh</span><span class="num" data-k="m-unc">0</span></div>
+        <div><span class="eyebrow">Reused from cache</span><span class="num" data-k="m-share">–</span><div class="cachebar"><i data-k="m-bar"></i></div></div>
+        <div><span class="eyebrow">First token · last</span><span class="num" data-k="m-ttft">–</span></div>
+        <div><span class="eyebrow">Cost so far</span><span class="num" data-k="m-cost">$0</span></div>
+        <div><span class="eyebrow">Ref store</span><span class="num" data-k="m-store">0</span></div>
+        <div><span class="eyebrow">Expand calls</span><span class="num" data-k="m-exp">0</span></div>
+        <div><span class="eyebrow">Peak prompt</span><span class="num" data-k="m-peak">0</span></div>
+      </div>
+      <div class="feed" data-k="feed"><p class="empty">Every call, tool result and history edit appears here as it happens.</p></div>`;
+    this.k = {}; this.root.querySelectorAll("[data-k]").forEach(e => this.k[e.dataset.k] = e);
+    this.view = new StackView(this.root.querySelector("canvas"), this.root.querySelector(".labels"), this);
+    this.reset();
+  }
+  color() { return css(this.cfgLabel === "Frontier" ? "--s-frontier" : "--s-" + this.policy) || css("--s-full"); }
+  configure(cfg, policy) {
+    this.cfg = cfg; this.policy = policy; this.cfgLabel = cfg.label;
+    this.k.title.textContent = this.id === "right" ? LABEL[policy] : (cfg.label === "Frontier" ? "Frontier · " : "Baseline · ") + LABEL[policy];
+    this.k.model.textContent = (cfg.model || "no model set") + (cfg.compat ? " (compat)" : "");
+    this.k.dot.style.background = this.color();
+    this.k.steps.innerHTML = (STEPS[policy] || STEPS.full).map(([b, t, w], i) => `<li class="${w || ""}" data-i="${i}"><b>${i + 1} · ${b}</b>${t}</li>`).join("");
+    this.view.setPolicy(policy);
+  }
+  reset() {
+    this.calls = []; this.ttfts = []; this.sent = 0; this.cached = 0; this.cost = 0; this.expands = 0; this.store = 0;
+    this.done = false; this.answer = null; this.passed = null; this.error = null; this.rawTotal = 0;
+    this.blocks = [{ kind: "base", label: "System, tools, question", tok: 0 }];
+    this.lastPrompt = 0; this.lastCached = 0;
+    this.set("callno", 0); this.set("stack", 0); this.caption("Waiting for a prompt. Press Run both.");
+    ["m-sent", "m-unc", "m-store", "m-exp", "m-peak"].forEach(k => this.set(k, 0));
+    this.set("m-share", "–"); this.set("m-ttft", "–"); this.set("m-cost", "$0"); this.k["m-bar"].style.width = "0";
+    this.pill("idle", ""); this.step(-1);
+    if (this.view) this.view.reset();
+  }
+  set(k, v) { this.k[k].textContent = typeof v === "number" ? kfmt(v) : v; }
+  caption(html) { this.k.caption.innerHTML = html; }
+  pill(text, cls) { this.k.pill.textContent = text; this.k.pill.className = "pill " + cls; }
+  step(i) { this.k.steps.querySelectorAll("li").forEach(li => li.classList.toggle("on", +li.dataset.i === i)); }
+  feed(html, cls) {
+    const f = this.k.feed; const e = f.querySelector(".empty"); if (e) e.remove();
+    f.insertAdjacentHTML("beforeend", `<div class="msg ${cls}">${html}</div>`);
+    f.scrollTo({ top: f.scrollHeight, behavior: reduce ? "auto" : "smooth" });
+  }
+  stats() {
+    return { sent: this.sent, uncached: this.sent - this.cached, peak: Math.max(0, ...this.calls.map(c => c.prompt)),
+      cost: this.cost, ttft: median(this.ttfts), calls: this.calls.length, raw: this.rawTotal, store: this.store };
+  }
+  sumBlocks(from = 1) { return this.blocks.slice(from).reduce((a, b) => a + b.tok, 0); }
+  on(ev) {
+    const isRelay = this.policy === "relay_append";
+    switch (ev.kind) {
+      case "call_start":
+        this.set("callno", ev.turn); this.pill("reading", "run"); this.step(0);
+        if (ev.turn === 1) this.blocks[0].tok = Math.max(this.blocks[0].tok, Math.round(ev.prompt_chars / 4));
+        this.caption(`<b>Call ${ev.turn}:</b> the model re-reads the whole prompt. Green blocks come from the cache; coral blocks are read at full price.`);
+        this.view.scan(); break;
+      case "first_token": this.set("m-ttft", fmt(ev.ttft, 2) + "s"); this.view.pulse(); break;
+      case "call_end": {
+        const p = ev.prompt_tokens || 0, ca = Math.min(ev.cached_tokens || 0, p);
+        this.calls.push({ turn: ev.turn, prompt: p, cached: ca });
+        if (ev.ttft != null) this.ttfts.push(ev.ttft);
+        this.sent += p; this.cached += ca; this.cost += ev.cost || 0;
+        this.lastPrompt = p; this.lastCached = ca;
+        this.blocks[0].tok = Math.max(30, p - this.sumBlocks(1));        // the stack total always equals the measured prompt
+        this.set("stack", p); this.set("m-sent", this.sent); this.set("m-unc", this.sent - this.cached);
+        this.set("m-peak", Math.max(...this.calls.map(c => c.prompt)));
+        const share = this.sent ? this.cached / this.sent : 0;
+        this.set("m-share", ev.cached_tokens == null && !this.cached ? "n/a" : fmt(share * 100) + "%");
+        this.k["m-bar"].style.width = (share * 100) + "%";
+        this.set("m-cost", money(this.cost));
+        PEAK = Math.max(PEAK, p * 1.1);
+        this.caption(`<b>Call ${ev.turn} read ${fmt(p)} tokens:</b> <span style="color:var(--cached)">${fmt(ca)} reused from cache</span>, <span style="color:var(--fresh)">${fmt(p - ca)} read fresh</span>. First token after ${fmt(ev.ttft, 2)}s.`);
+        this.feed(`<div class="meta"><span>call ${ev.turn} · provider usage</span><span>${fmt(p)} in · ${ev.cached_tokens == null ? "cache n/a" : fmt(ca) + " reused"} · ${fmt(p - ca)} fresh · ${fmt(ev.ttft, 2)}s to first token</span></div>`, "call");
+        App.update(); break;
+      }
+      case "tool_call":
+        if (ev.name === "submit_answer") { this.caption(`<b>Answering:</b> <span class="mono">${esc(ev.args)}</span>`); break; }
+        this.pill("tool", "run"); this.step(1);
+        this.caption(`<b>Tool call:</b> <span class="mono">${esc(ev.name)}(${esc(ev.args)})</span>${ev.name === "expand" ? " pulls exact rows back from the ref store." : " asks the shop for data."}`);
+        this.feed(`<b>${esc(ev.name)}</b>(${esc(ev.args)})`, "call"); break;
+      case "tool_result": {
+        this.rawTotal += ev.raw_chars / 4;
+        const stored = !!(ev.ref && ev.appended_summary);
+        if (ev.ref) { this.store += ev.raw_chars / 4; this.set("m-store", this.store); }
+        const blk = { kind: "tool", name: ev.name, label: stored ? `${ev.name} summary → ${ev.ref}` : `${ev.name} raw JSON`, tok: TOK(ev.chars),
+          rawTok: Math.round(ev.raw_chars / 4), ref: ev.ref, stored, summaryTok: ev.summary_chars ? TOK(ev.summary_chars) : null, born: performance.now() };
+        this.blocks.push(blk);
+        const share = ev.raw_chars ? Math.min(1, ev.chars / ev.raw_chars) : 1;
+        const note = stored ? `${fmt(ev.chars)} chars appended · raw ${fmt(ev.raw_chars)} chars kept in ref store as <span class="ref">${esc(ev.ref)}</span>`
+          : `raw ${fmt(ev.raw_chars)} chars ≈ ${kfmt(ev.raw_chars / 4)} tokens appended`;
+        const text = stored ? esc(ev.content).replace(/ref_\d+/g, r => `<span class="ref">${r}</span>`) : esc(ev.content);
+        this.feed(`<div class="meta"><span>${esc(ev.name)} result</span><span>${note}</span></div><pre class="${ev.content.length > 400 ? "long" : ""}">${text}</pre><div class="sizebar"><i style="width:${(share * 100).toFixed(1)}%;background:${this.color()}"></i></div>`, "tool");
+        if (isRelay && stored) {
+          this.step(2);
+          this.caption(`<b>Stored:</b> ${kfmt(ev.raw_chars / 4)} tokens of raw JSON go into the ref store as <span class="ref">${esc(ev.ref)}</span>. Only a ${kfmt(ev.chars / 4)}-token summary joins the prompt.`);
+          setTimeout(() => { if (!this.done) this.step(3); }, 700);
+        } else {
+          this.step(2);
+          this.caption(`<b>Appended:</b> all ${kfmt(ev.raw_chars / 4)} tokens of raw JSON join the prompt and will be re-read on every later call.`);
+          if (this.policy === "full") setTimeout(() => { if (!this.done) this.step(3); }, 700);
+        }
+        this.view.toolResult(blk); break;
+      }
+      case "edit": {
+        const tools = this.blocks.filter(b => b.kind === "tool" && b.name !== "expand");
+        if (this.policy === "truncate") tools.slice(0, -2).forEach(b => { if (!b.edited) { b.edited = true; b.tok = 30; b.label = `${b.name} · cut (not recoverable)`; b.editT = performance.now(); } });
+        if (this.policy === "relay_rewrite") tools.slice(0, -1).forEach(b => { if (!b.edited && b.summaryTok) { b.edited = true; b.tok = b.summaryTok; b.label = `${b.name} → summary ${b.ref}`; b.editT = performance.now(); } });
+        this.step(3);
+        this.caption(`<b style="color:var(--edited)">History edited</b> before call ${ev.turn}: ${ev.messages} earlier block(s) rewritten. The cache only matches up to the first edit, so everything above it is read fresh again.`);
+        this.feed(`History edited before call ${ev.turn}: ${ev.messages} earlier message(s) rewritten. The prompt no longer matches the cache from that point.`, "edit");
+        break;
+      }
+      case "expand":
+        this.expands++; this.set("m-exp", this.expands);
+        this.blocks.push({ kind: "tool", name: "expand", label: `expand ${ev.ref_id}: exact rows`, tok: TOK(ev.chars), born: performance.now() });
+        this.feed(`<div class="meta"><span>expand(${esc(ev.ref_id)})</span><span>${fmt(ev.chars)} chars pulled back</span></div><pre>${esc(ev.content)}</pre>`, "tool expand");
+        break;
+      case "answer": {
+        this.answer = ev.answer; this.passed = ev.passed; this.step(-1);
+        const verdict = ev.passed == null ? "" : ev.passed ? ' <span class="pill pass">✓ correct</span>' : ' <span class="pill fail">✕ wrong</span>';
+        this.feed(`<div class="meta"><span>final answer after ${ev.calls} calls</span><span>${ev.gold != null ? "correct: " + esc(ev.gold) : "not graded"}</span></div><div style="margin-top:4px"><b>${esc(ev.answer ?? "no answer")}</b>${verdict}</div>`, "answer");
+        this.caption(`<b>Done:</b> answered <span class="mono">${esc(ev.answer ?? "nothing")}</span> after ${ev.calls} calls, ${kfmt(this.sent)} tokens sent in total.`);
+        this.view.answer(ev.passed); break;
+      }
+      case "error":
+        this.error = ev.message; this.feed(esc(ev.message), "err"); this.pill("error", "err"); this.caption(`<span style="color:var(--bad)">${esc(ev.message)}</span>`); break;
+      case "done":
+        this.done = true; this.step(-1);
+        if (!this.error) this.pill(this.passed == null ? "done" : this.passed ? "✓ correct" : "✕ wrong", this.passed == null ? "done" : this.passed ? "pass" : "fail");
+        App.update(); break;
+    }
+  }
+}
+
+/* ---------------- the prompt stack (3D) ---------------- */
+const HAS3D = !!window.THREE;
+function makeRenderer(canvas, host) {
+  if (!HAS3D) { host.insertAdjacentHTML("beforeend", `<div class="glfail">3D view needs WebGL and three.js (loaded from cdnjs). The meters, steps and feed still update live.</div>`); return null; }
+  try { const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); return r; }
+  catch (e) { host.insertAdjacentHTML("beforeend", `<div class="glfail">3D view unavailable in this browser.</div>`); return null; }
+}
+
+class StackView {
+  constructor(canvas, labels, lane) {
+    this.lane = lane; this.canvas = canvas; this.labels = labels;
+    this.r = makeRenderer(canvas, canvas.parentElement); if (!this.r) return;
+    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(34, 2, 0.1, 200);
+    this.scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    const d = new THREE.DirectionalLight(0xffffff, 0.7); d.position.set(5, 9, 8); this.scene.add(d);
+    this.H = 5.2; this.W = 2.3; this.D = 1.5; this.SX = 0.2; this.VX = -3.7;
+    const ink = new THREE.Color(css("--ink-3"));
+    const floor = new THREE.GridHelper(12, 12, ink, ink); floor.material.transparent = true; floor.material.opacity = .14; this.scene.add(floor);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(this.W + .5, .08, this.D + .5), new THREE.MeshStandardMaterial({ color: new THREE.Color(css("--panel-2")) }));
+    base.position.set(this.SX, -.04, 0); this.scene.add(base);
+    this.cacheLine = new THREE.Mesh(new THREE.BoxGeometry(this.W + .7, .035, this.D + .7), new THREE.MeshBasicMaterial({ color: new THREE.Color(css("--cached")), transparent: true, opacity: .9 }));
+    this.cacheLine.position.x = this.SX; this.scene.add(this.cacheLine);
+    this.scanPlane = new THREE.Mesh(new THREE.BoxGeometry(this.W + .3, .05, this.D + .3), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }));
+    this.scanPlane.position.x = this.SX; this.scene.add(this.scanPlane);
+    this.model = new THREE.Mesh(new THREE.IcosahedronGeometry(.38, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .2, flatShading: true }));
+    this.model.position.set(this.SX + 2.6, 5.0, 0); this.scene.add(this.model);
+    this.vaultFloor = new THREE.Mesh(new THREE.BoxGeometry(1.9, .04, 1.9), new THREE.MeshBasicMaterial({ color: new THREE.Color(css("--panel-2")) }));
+    this.vaultFloor.position.set(this.VX, -.02, 0); this.scene.add(this.vaultFloor);
+    const vb = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.9, 3.2, 1.9)), new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: .12, gapSize: .08 }));
+    vb.computeLineDistances(); vb.position.set(this.VX, 1.6, 0); this.vaultBox = vb; this.scene.add(vb);
+    this.items = []; this.crates = []; this.scanT = -1e9; this.pulseT = -1e9; this.answerT = -1e9;
+    this.mk = cls => { const el = document.createElement("div"); el.className = "lbl " + cls; this.labels.appendChild(el); return el; };
+    this.Lcache = this.mk("cache"); this.Lmodel = this.mk("ctr"); this.Lmodel.innerHTML = "Model<small>re-reads every block</small>";
+    this.Lvault = this.mk("ctr"); this.Lstack = this.mk("ctr");
+    this.az = .32; this.el = .32; this.drag = null;
+    canvas.addEventListener("pointerdown", e => { this.drag = { x: e.clientX, y: e.clientY, az: this.az, el: this.el }; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener("pointermove", e => { if (!this.drag) return; this.az = this.drag.az - (e.clientX - this.drag.x) * .006; this.el = Math.max(.05, Math.min(1.1, this.drag.el + (e.clientY - this.drag.y) * .004)); });
+    const end = () => this.drag = null; canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);
+    new ResizeObserver(() => this.resize()).observe(canvas); this.resize();
+    this.last = performance.now(); requestAnimationFrame(t => this.frame(t));
+  }
+  resize() { if (!this.r) return; const w = this.canvas.clientWidth, h = this.canvas.clientHeight; this.r.setSize(w, h, false); this.cam.aspect = w / Math.max(1, h); this.cam.updateProjectionMatrix(); }
+  setPolicy(p) {
+    if (!this.r) return;
+    const relay = p.startsWith("relay");
+    this.vaultFloor.visible = this.vaultBox.visible = relay;
+    this.vaultBox.material.color = new THREE.Color(css("--s-relay_append"));
+    const c = new THREE.Color(this.lane.color()); this.model.material.emissive = c; this.model.material.color = c;
+  }
+  reset() {
+    if (!this.r) return;
+    this.items.forEach(it => { this.scene.remove(it.g); it.lbl.remove(); });
+    this.crates.forEach(c => { this.scene.remove(c.g); this.scene.remove(c.line); c.lbl.remove(); });
+    this.items = []; this.crates = [];
+  }
+  ensure(blk) {
+    let it = this.items.find(x => x.blk === blk);
+    if (it) return it;
+    const g = new THREE.Group();
+    const mk = c => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: new THREE.Color(c), emissive: new THREE.Color(c), emissiveIntensity: .18, roughness: .5 }));
+    const cached = mk(css("--cached")), fresh = mk(css("--fresh"));
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: new THREE.Color(css("--bg")), transparent: true, opacity: .85 }));
+    g.add(cached, fresh, edge); g.position.x = this.SX; this.scene.add(g);
+    it = { blk, g, cached, fresh, edge, cur: 0, y: 0, drop: blk.kind === "base" ? 0 : 2.5, lbl: this.mk("blk") };
+    this.items.push(it);
+    return it;
+  }
+  toolResult(blk) {
+    if (!this.r || !blk.stored) return;
+    const g = new THREE.Group(), c = new THREE.Color(css("--s-relay_append"));
+    const s = .32 + Math.min(.75, Math.cbrt(blk.rawTok / 3500) * .55);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .25, transparent: true, opacity: .9 }));
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(s, s, s)), new THREE.LineBasicMaterial({ color: new THREE.Color(css("--bg")) }));
+    g.add(box, e); this.scene.add(g);
+    const i = this.crates.length, col = i % 2, row = Math.floor(i / 2);
+    const target = new THREE.Vector3(this.VX - .42 + col * .84, s / 2 + row * .78, 0);
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineDashedMaterial({ color: c, dashSize: .08, gapSize: .06 }));
+    this.scene.add(line);
+    const lbl = this.mk("crate"); lbl.innerHTML = `${esc(blk.ref)}<small>${kfmt(blk.rawTok)} raw</small>`;
+    this.crates.push({ blk, g, target, line, lbl, t0: performance.now(), size: s });
+  }
+  scan() { if (this.r) this.scanT = performance.now(); }
+  pulse() { if (this.r) this.pulseT = performance.now(); }
+  answer(passed) { if (this.r) this.answerT = performance.now(); }
+  layoutSide(list) {
+    // project, then keep labels at least 15px apart (bottom-up); drop low-priority ones that would leave the frame
+    const H = this.canvas.clientHeight, W = this.canvas.clientWidth, GAP = 15;
+    const pts = list.map(l => { const p = l.v.clone().project(this.cam); return { ...l, x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H, ok: p.z < 1 }; })
+      .filter(l => l.ok).sort((a, b) => b.y - a.y);
+    let prev = Infinity;
+    const keep = [];
+    pts.forEach(l => { const y = Math.min(l.y, prev - GAP); if (y > 10 || l.pri > 1) { l.y = Math.max(10, y); prev = l.y; keep.push(l); } else l.node.style.display = "none"; });
+    list.forEach(l => { if (!keep.includes(keep.find(k => k.node === l.node))) l.node.style.display = "none"; });
+    keep.forEach(l => { l.node.style.display = ""; l.node.style.left = l.x + "px"; l.node.style.top = l.y + "px"; });
+  }
+  place(node, v, show = true) {
+    const p = v.clone().project(this.cam), vis = show && p.z < 1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1;
+    node.style.display = vis ? "" : "none";
+    if (vis) { node.style.left = ((p.x + 1) / 2 * this.canvas.clientWidth) + "px"; node.style.top = ((1 - p.y) / 2 * this.canvas.clientHeight) + "px"; }
+  }
+  frame(now) {
+    const dt = Math.min(.05, (now - this.last) / 1000); this.last = now;
+    if (!this.drag && !reduce) this.az += (Math.sin(now / 8000) * .12 + .32 - this.az) * dt * .5;
+    const R = 13;
+    this.cam.position.set(R * Math.sin(this.az) * Math.cos(this.el) + .3, 2.6 + R * Math.sin(this.el), R * Math.cos(this.az) * Math.cos(this.el));
+    this.cam.lookAt(-.3, 2.3, 0);
+    const lane = this.lane, unit = this.H / PEAK;
+    lane.blocks.forEach(b => this.ensure(b));
+    let y = 0; const cachedY = lane.lastCached * unit, side = [];
+    const latest = lane.blocks[lane.blocks.length - 1];
+    this.items.forEach(it => {
+      const b = it.blk, target = Math.max(.02, b.tok * unit);
+      it.cur += (target - it.cur) * Math.min(1, dt * (reduce ? 60 : 6));
+      it.drop += (0 - it.drop) * Math.min(1, dt * (reduce ? 60 : 5));
+      it.y = y;
+      const hC = Math.max(0, Math.min(it.cur, cachedY - y)), hF = Math.max(0, it.cur - hC);
+      const by = y + it.drop;
+      it.cached.visible = hC > .001; it.fresh.visible = hF > .001;
+      it.cached.scale.set(this.W, Math.max(.001, hC), this.D); it.cached.position.y = by + hC / 2;
+      it.fresh.scale.set(this.W, Math.max(.001, hF), this.D); it.fresh.position.y = by + hC + hF / 2;
+      const ek = b.editT ? (now - b.editT) / 1800 : 2;
+      if (b.edited) { it.edge.material.color.set(css("--edited")); it.edge.material.opacity = 1; it.edge.scale.set(this.W + .06 + (ek < 1 ? (1 - ek) * .3 : 0), it.cur + .02, this.D + .06); }
+      else { it.edge.material.color.set(css("--bg")); it.edge.scale.set(this.W + .01, it.cur + .005, this.D + .01); }
+      it.edge.position.y = by + it.cur / 2;
+      const glow = b.born && now - b.born < 1200 ? 1 - (now - b.born) / 1200 : 0;
+      it.fresh.material.emissiveIntensity = .18 + glow * .6;
+      it.lbl.className = "lbl blk" + (b.edited ? " edited" : "");
+      it.lbl.innerHTML = `<i style="background:${hF > hC ? css("--fresh") : css("--cached")}"></i>${esc(b.label)} · ${kfmt(b.tok)}`;
+      side.push({ node: it.lbl, v: new THREE.Vector3(this.SX + this.W / 2 + .05, by + it.cur / 2, this.D / 2), pri: b === latest || b.edited ? 2 : 1 });
+      y += it.cur;
+    });
+    const total = y;
+    this.cacheLine.visible = lane.lastCached > 0; this.cacheLine.position.y = Math.min(cachedY, total);
+    this.Lcache.innerHTML = `━ cached below · ${kfmt(lane.lastCached)}`;
+    if (lane.lastCached > 0) side.push({ node: this.Lcache, v: new THREE.Vector3(this.SX + this.W / 2 + .35, this.cacheLine.position.y, this.D / 2 + .35), pri: 3 });
+    else this.Lcache.style.display = "none";
+    this.layoutSide(side);
+    this.Lstack.innerHTML = lane.lastPrompt ? `${fmt(lane.lastPrompt)} tok<small>${fmt(lane.lastCached / lane.lastPrompt * 100)}% reused</small>` : "";
+    this.place(this.Lstack, new THREE.Vector3(this.SX, total + .25, 0), lane.lastPrompt > 0);
+    const sk = (now - this.scanT) / 900;
+    this.scanPlane.material.opacity = sk >= 0 && sk < 1 ? .65 * (1 - sk * .5) : 0;
+    this.scanPlane.position.y = Math.max(0, Math.min(1, sk)) * total;
+    const pk = Math.exp(-(now - this.pulseT) / 300);
+    this.model.material.emissiveIntensity = .2 + (sk >= 0 && sk < 1 ? .5 : 0) + pk;
+    this.model.rotation.y += dt * (sk >= 0 && sk < 1.5 ? 2.5 : .4);
+    const ak = (now - this.answerT) / 1200;
+    this.model.scale.setScalar(ak >= 0 && ak < 1 ? 1 + Math.sin(ak * Math.PI) * .5 : 1);
+    this.place(this.Lmodel, this.model.position.clone().add(new THREE.Vector3(0, .65, 0)));
+    this.crates.forEach(c => {
+      const k = Math.min(1, (now - c.t0) / 900), e = 1 - Math.pow(1 - k, 3);
+      const it = this.items.find(x => x.blk === c.blk);
+      const from = new THREE.Vector3(this.SX - this.W / 2, it ? it.y + it.cur / 2 : 0, 0);
+      c.g.position.lerpVectors(from, c.target, reduce ? 1 : e); c.g.position.y += Math.sin(k * Math.PI) * .8;
+      c.g.rotation.y += dt * .4;
+      const pts = c.line.geometry.attributes.position;
+      pts.setXYZ(0, from.x, from.y, from.z); pts.setXYZ(1, c.g.position.x, c.g.position.y, c.g.position.z); pts.needsUpdate = true;
+      c.line.computeLineDistances();
+      this.place(c.lbl, c.g.position.clone().add(new THREE.Vector3(0, c.size / 2 + .08, 0)));
+    });
+    if (this.vaultBox.visible) { this.Lvault.innerHTML = `Ref store<small>${kfmt(lane.store)} tok kept out of the prompt</small>`; this.place(this.Lvault, new THREE.Vector3(this.VX, 3.45, 0)); }
+    else this.Lvault.style.display = "none";
+    this.r.render(this.scene, this.cam);
+    requestAnimationFrame(x => this.frame(x));
+  }
+}
+
+/* ---------------- improvement race bars ---------------- */
+const METRICS = [
+  { k: "sent", name: "Tokens sent", sub: "all calls", f: kfmt },
+  { k: "uncached", name: "Read fresh", sub: "not from cache", f: kfmt },
+  { k: "peak", name: "Peak prompt", sub: "largest call", f: kfmt },
+  { k: "cost", name: "Cost", sub: "at Settings prices", f: money },
+  { k: "ttft", name: "First token", sub: "median wait", f: v => fmt(v, 2) + "s" },
+];
+const Race = {
+  init() {
+    $("#race").innerHTML = METRICS.map(m => `
+      <div class="rrow" data-m="${m.k}">
+        <div class="rname">${m.name}<small>${m.sub}</small></div>
+        <div class="rbars">
+          <div class="rbar"><span data-r="ln">Baseline</span><span class="rtrack"><i data-r="lb"></i><span data-r="lv"></span></span></div>
+          <div class="rbar"><span data-r="rn">ContextRelay</span><span class="rtrack"><i data-r="rb"></i><i class="savedseg" data-r="sv" style="width:0"></i><span data-r="rv"></span></span></div>
+        </div>
+        <div class="rdelta flat" data-r="d">–<small>waiting</small></div>
+      </div>`).join("");
+  },
+  update(L, R) {
+    const a = L.stats(), b = R.stats(), cl = L.color(), cr = R.color();
+    $("#raceKey").innerHTML = `<span><i class="dot" style="background:${cl}"></i>${esc(L.k.title.textContent)}</span><span><i class="dot" style="background:${cr}"></i>${esc(R.k.title.textContent)}</span><span><i class="sq" style="background:repeating-linear-gradient(135deg,var(--saved) 0 3px,transparent 3px 6px);outline:1px dashed var(--saved)"></i>Saved by ContextRelay</span>`;
+    const saves = [];
+    METRICS.forEach(m => {
+      const row = $(`.rrow[data-m="${m.k}"]`), q = s => row.querySelector(`[data-r="${s}"]`);
+      const va = a[m.k], vb = b[m.k], mx = Math.max(va || 0, vb || 0) || 1;
+      q("ln").textContent = L.k.title.textContent.replace("Baseline · ", ""); q("rn").textContent = R.k.title.textContent;
+      const wa = (va || 0) / mx * 82, wb = (vb || 0) / mx * 82;
+      q("lb").style.width = wa + "%"; q("lb").style.background = cl;
+      q("rb").style.width = wb + "%"; q("rb").style.background = cr;
+      q("lv").textContent = va ? m.f(va) : ""; q("lv").style.left = wa + "%";
+      q("rv").textContent = vb ? m.f(vb) : ""; q("rv").style.left = Math.max(wa, wb) + "%";
+      const sv = q("sv");
+      if (va && vb && vb < va) { sv.style.left = wb + "%"; sv.style.width = (wa - wb) + "%"; } else sv.style.width = "0";
+      const d = q("d");
+      if (va && vb) {
+        const pct = (va - vb) / va * 100; saves.push(Math.max(-100, Math.min(100, pct)));
+        d.className = "rdelta " + (pct > 2 ? "good" : pct < -2 ? "bad" : "flat");
+        d.innerHTML = `${pct > 2 ? "▼ " + fmt(pct) + "%" : pct < -2 ? "▲ " + fmt(-pct) + "%" : "≈ same"}<small>${pct > 2 ? fmt(va / vb, 1) + "x less" : pct < -2 ? "more than baseline" : "no real change"}</small>`;
+      } else { d.className = "rdelta flat"; d.innerHTML = "–<small>waiting</small>"; }
+    });
+    const ov = saves.length ? saves.reduce((x, y) => x + y, 0) / saves.length : null;
+    $("#overallBar").style.width = ov == null ? "0" : Math.max(2, Math.min(100, ov)) + "%";
+    $("#overallTxt").textContent = ov == null ? "waiting for a run" : ov > 0 ? `ContextRelay saved ${fmt(ov)}% on average` : `no saving on average (${fmt(ov)}%)`;
+    const n = $("#overallNum"); n.textContent = ov == null ? "–" : (ov > 2 ? "▼ " : "") + fmt(Math.abs(ov)) + "%"; n.className = "rdelta " + (ov == null ? "flat" : ov > 2 ? "good" : ov < -2 ? "bad" : "flat");
+  }
+};
+
+/* ---------------- per-call line chart ---------------- */
+function drawLines(L, R) {
+  const svg = $("#lineChart"), W = 420, H = 240, pl = 46, pr = 12, pt = 10, pb = 28;
+  const lanes = [L, R], n = Math.max(2, ...lanes.map(l => l.calls.length));
+  const ymax = Math.max(1000, ...lanes.flatMap(l => l.calls.map(c => c.prompt)));
+  const x = i => pl + (i - 1) / (n - 1) * (W - pl - pr), y = v => pt + (1 - v / ymax) * (H - pt - pb);
+  let h = "";
+  [0, ymax / 2, ymax].forEach(v => { h += `<line class="gridl" x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${kfmt(v)}</text>`; });
+  for (let i = 1; i <= n; i++) h += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${i}</text>`;
+  lanes.forEach(l => {
+    if (!l.calls.length) return;
+    const c = l.color(), path = k => l.calls.map((r, i) => `${i ? "L" : "M"}${x(i + 1).toFixed(1)},${y(k(r)).toFixed(1)}`).join("");
+    h += `<path d="${path(r => r.prompt)}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    h += `<path d="${path(r => r.prompt - r.cached)}" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="4 4" opacity=".85"/>`;
+    const lst = l.calls[l.calls.length - 1];
+    h += `<circle cx="${x(l.calls.length)}" cy="${y(lst.prompt)}" r="4.5" fill="${c}" stroke="${css("--panel")}" stroke-width="2"/>`;
+    l.calls.forEach((r, i) => { h += `<rect x="${x(i + 1) - 8}" y="${pt}" width="16" height="${H - pt - pb}" fill="transparent"><title>${esc(l.k.title.textContent)} call ${i + 1}: ${fmt(r.prompt)} sent, ${fmt(r.prompt - r.cached)} read fresh</title></rect>`; });
+  });
+  svg.innerHTML = h;
+  $("#lineKey").innerHTML = lanes.map(l => `<span><i class="sw" style="border-color:${l.color()}"></i>${esc(l.k.title.textContent)} sent</span><span><i class="sw dash" style="border-color:${l.color()}"></i>read fresh</span>`).join("");
+}
+
+/* ---------------- settings (key stays on the local server; the page only ever sees a masked form) ---------------- */
+const Settings = {
+  init(app) {
+    this.app = app;
+    $("#setBtn").onclick = () => this.open($("#settings").hidden);
+    $("#showKey").onclick = () => { const k = $("#fwKey"); const show = k.type === "password"; k.type = show ? "text" : "password"; $("#showKey").textContent = show ? "Hide" : "Show"; };
+    $("#saveSet").onclick = () => this.post({ action: "save", key: $("#fwKey").value.trim(), model: $("#fwModel").value.trim(),
+      prices: [$("#pIn").value, $("#pCached").value, $("#pOut").value], remember: $("#remember").checked }, "Testing the key and model…");
+    $("#useMock").onclick = () => this.post({ action: "mock" }, "Switching to the mock model…");
+    $("#forgetKey").onclick = () => this.post({ action: "forget" }, "Removing the key…");
+    $("#findModels").onclick = () => this.findModels();
+    $("#modelList").onchange = e => { if (e.target.value) { $("#fwModel").value = e.target.value; this.say("Model chosen. Press Save and test.", null); } };
+    this.fill();
+    if (!CFG.mock && !CFG.settings.has_key) this.open(true);
+  },
+  open(on) { $("#settings").hidden = !on; $("#setBtn").setAttribute("aria-expanded", String(!!on)); if (on) $(CFG.settings.has_key ? "#fwModel" : "#fwKey").focus(); },
+  say(msg, ok) { const e = $("#setStatus"); e.textContent = msg; e.className = "status" + (ok == null ? "" : ok ? " ok" : " bad"); },
+  fill() {
+    const st = CFG.settings;
+    $("#fwKey").value = ""; $("#fwKey").type = "password"; $("#showKey").textContent = "Show";
+    $("#fwKey").placeholder = st.has_key ? `saved: ${st.key_masked} · paste a new key to replace it` : "fw_...";
+    $("#fwModel").value = st.model || "";
+    $("#pIn").value = st.prices.in; $("#pCached").value = st.prices.cached; $("#pOut").value = st.prices.out;
+    $("#remember").checked = !!st.remembered;
+    $("#savedNow").innerHTML = `<span>Mode <b>${st.mode === "mock" ? "mock model" : "Fireworks"}</b></span>
+      <span>Key <b>${st.has_key ? esc(st.key_masked) : "not set"}</b>${st.remembered ? " (remembered)" : st.has_key ? " (this session only)" : ""}</span>
+      <span>Model <b>${esc(st.model || "not set")}</b></span>
+      <span>Prices <b>$${st.prices.in} / $${st.prices.cached} / $${st.prices.out}</b> per 1M</span>
+      ${st.left_fixed ? `<span>Left lane <b>${esc(CFG.lanes.left.model)}</b> (set at startup, not changed here)</span>` : ""}`;
+    if (st.tested) this.say(`${st.tested.ok ? "✓" : "✕"} ${st.tested.message} (${st.tested.at})`, st.tested.ok);
+  },
+  async findModels() {
+    this.say("Loading tool-calling models from Fireworks…", null); $("#findModels").disabled = true;
+    try {
+      const r = await fetch("/api/models", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: $("#fwKey").value.trim() }) });
+      const j = await r.json();
+      if (!r.ok || !j.ok) { this.say(j.error || j.message || "Could not load models.", false); return; }
+      if (!j.models.length) { this.say("No serverless tool-calling models came back for this key.", false); return; }
+      const label = m => `${m.name}${m.context ? " · " + Math.round(m.context / 1000) + "k context" : ""}`;
+      $("#modelOpts").innerHTML = j.models.map(m => `<option value="${esc(m.id)}">${esc(label(m))}</option>`).join("");
+      const sel = $("#modelList");
+      sel.innerHTML = `<option value="">Pick one of ${j.models.length} tool-calling serverless models…</option>` + j.models.map(m => `<option value="${esc(m.id)}">${esc(label(m))} — ${esc(m.id)}</option>`).join("");
+      sel.hidden = false; sel.focus();
+      this.say(`Found ${j.models.length} models. Pick one, then press Save and test.`, true);
+    } catch (e) { this.say("Could not reach live_server.py. Is it still running?", false); }
+    finally { $("#findModels").disabled = false; }
+  },
+  async post(body, busy) {
+    this.say(busy, null); $("#saveSet").disabled = true;
+    try {
+      const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const j = await r.json();
+      if (!r.ok) { this.say(j.error || "Could not save.", false); return; }
+      this.app.applyConfig(j);
+      if (body.action === "mock") this.say("Using the mock model. Numbers are not results.", null);
+      else if (body.action === "forget") this.say("Key removed.", null);
+      else if (!j.settings.has_key) this.say("Paste your Fireworks API key.", false);
+      else if (!j.settings.model) this.say("Saved the key. Now enter a model id or press Find models.", false);
+    } catch (e) { this.say("Could not reach live_server.py. Is it still running?", false); }
+    finally { $("#saveSet").disabled = false; }
+  }
+};
+
+/* ---------------- app ---------------- */
+const App = {
+  L: null, R: null,
+  update() {
+    Race.update(this.L, this.R); drawLines(this.L, this.R);
+    if (this.L.done && this.R.done) this.verdict();
+  },
+  verdict() {
+    const a = this.L.stats(), b = this.R.stats(), v = $("#verdict");
+    if (!a.sent || !b.sent) { v.hidden = true; return; }
+    const rs = a.sent / b.sent, ru = a.uncached && b.uncached ? a.uncached / b.uncached : null, rc = a.cost && b.cost ? a.cost / b.cost : null;
+    const ans = l => l.passed == null ? esc(l.answer ?? "none") : (l.passed ? "✓ " : "✕ ") + esc(l.answer ?? "none");
+    const small = rs < 1.5 ? ` <b>Small gap:</b> this run had only ${Math.max(a.calls, b.calls)} calls and about ${kfmt(b.raw)} tokens of tool output, so there was little to resend. The gap grows with more calls and bigger outputs; try cheaper_in_category-0 or the long Boston task.` : "";
+    v.hidden = false;
+    v.innerHTML = `<div class="stat"><span class="eyebrow">Tokens sent</span><span class="big">${fmt(rs, 1)}x ${rs >= 1 ? "fewer" : "more"}</span></div>
+      ${ru ? `<div class="stat"><span class="eyebrow">Read fresh</span><span class="big">${fmt(ru >= 1 ? ru : 1 / ru, 1)}x ${ru >= 1 ? "fewer" : "more"}</span></div>` : ""}
+      ${rc ? `<div class="stat"><span class="eyebrow">Cost</span><span class="big">${fmt(rc >= 1 ? rc : 1 / rc, 1)}x ${rc >= 1 ? "cheaper" : "pricier"}</span></div>` : ""}
+      <p>${esc(this.R.k.title.textContent)} vs ${esc(this.L.k.title.textContent)} on this one prompt. Answers: left ${ans(this.L)}, right ${ans(this.R)}.${small}${CFG.mock ? " Mock model: these numbers test the pipeline and are not results." : " One run is an example, not a benchmark; the dashboard reports the full held-out set."}</p>`;
+  },
+  renderChips() {
+    const st = CFG.settings, L = CFG.lanes;
+    const ch = [CFG.mock ? `<span class="chip mock"><strong>MOCK</strong> pipeline test, not results</span>` : `<span class="chip live"><strong>LIVE</strong> real API calls</span>`];
+    if (!CFG.mock) ch.push(st.has_key ? `<span class="chip">Key <strong>${esc(st.key_masked)}</strong>${st.tested ? (st.tested.ok ? " ✓" : " ✕") : ""}</span>` : `<span class="chip warn"><strong>No API key</strong></span>`);
+    ch.push(`<span class="chip">Left <strong>${esc(L.left.model || "no model")}</strong></span>`, `<span class="chip">Right <strong>${esc(L.right.model || "no model")}</strong></span>`);
+    $("#chips").innerHTML = ch.join("");
+  },
+  applyConfig(cfg) {
+    CFG = cfg; this.renderChips();
+    this.L.configure(CFG.lanes.left, $("#leftPol").value || CFG.lanes.left.policy);
+    this.R.configure(CFG.lanes.right, $("#rightPol").value || CFG.lanes.right.policy);
+    this.update(); Settings.fill();
+  },
+  run() {
+    const text = $("#prompt").value.trim(); if (!text) { $("#prompt").focus(); return; }
+    if (!CFG.lanes.left.ready || !CFG.lanes.right.ready) { Settings.open(true); Settings.say("Add your Fireworks key and model id first, then press Save and test.", false); return; }
+    this.stop();
+    const sel = $("#sample"), task = sel.value && CFG.samples.find(s => s.id === sel.value), useTask = task && task.question === text;
+    const lp = $("#leftPol").value, rp = $("#rightPol").value;
+    PEAK = 1500; $("#verdict").hidden = true;
+    this.L.reset(); this.R.reset(); this.L.configure(CFG.lanes.left, lp); this.R.configure(CFG.lanes.right, rp); this.update();
+    $("#goldline").textContent = useTask ? `Graded · correct answer: ${task.answer}` : "Custom prompt · not graded";
+    const qs = new URLSearchParams({ q: text, left: lp, right: rp }); if (useTask) qs.set("task", task.id);
+    es = new EventSource("/api/run?" + qs);
+    $("#runBtn").disabled = true; $("#stopBtn").disabled = false;
+    es.onmessage = m => {
+      const ev = JSON.parse(m.data);
+      if (ev.kind === "finished") return this.stop(true);
+      if (ev.lane) (ev.lane === "left" ? this.L : this.R).on(ev);
+    };
+    es.onerror = () => { if (es) { [this.L, this.R].forEach(l => { if (!l.done) l.on({ kind: "error", message: "Lost the connection to live_server.py. Is it still running?" }); }); this.stop(true); } };
+  },
+  stop(finished) {
+    if (es) { es.close(); es = null; }
+    $("#runBtn").disabled = false; $("#stopBtn").disabled = true;
+    if (!finished) [this.L, this.R].forEach(l => { if (l && l.calls && !l.done && l.calls.length) l.pill("stopped", "done"); });
+  },
+  async boot() {
+    this.L = new Lane("left"); this.R = new Lane("right"); Race.init();
+    try { CFG = await (await fetch("/api/config")).json(); }
+    catch (e) { $("#chips").innerHTML = `<span class="chip">Open this page from live_server.py (http://127.0.0.1:8800), not as a file.</span>`; return; }
+    this.renderChips(); Settings.init(this);
+    const opt = (p, sel) => `<option value="${p}" ${p === sel ? "selected" : ""}>${LABEL[p] || p}</option>`;
+    $("#leftPol").innerHTML = CFG.policies.map(p => opt(p, CFG.lanes.left.policy)).join("");
+    $("#rightPol").innerHTML = CFG.policies.map(p => opt(p, CFG.lanes.right.policy)).join("");
+    const groups = {};
+    CFG.samples.forEach(s => { const g = (s.split === "dev" ? "Dev · " : "Test · ") + s.id.replace(/^dev-/, "").replace(/-\d+$/, "").replace(/_/g, " "); (groups[g] = groups[g] || []).push(s); });
+    $("#sample").innerHTML += Object.entries(groups).map(([g, ss]) => `<optgroup label="${esc(g)}">${ss.map(s => `<option value="${esc(s.id)}">${esc(s.id)}: ${esc(s.question.slice(0, 70))}${s.question.length > 70 ? "…" : ""}</option>`).join("")}</optgroup>`).join("");
+    $("#sample").onchange = e => { const s = CFG.samples.find(x => x.id === e.target.value); if (s) { $("#prompt").value = s.question; $("#goldline").textContent = `Graded · correct answer: ${s.answer}`; } else $("#goldline").textContent = "Custom prompt · not graded"; };
+    const first = CFG.samples.find(s => s.id === "cheaper_in_category-0") || CFG.samples[0];
+    if (first) { $("#sample").value = first.id; $("#prompt").value = first.question; $("#goldline").textContent = `Graded · correct answer: ${first.answer}`; }
+    this.L.configure(CFG.lanes.left, CFG.lanes.left.policy); this.R.configure(CFG.lanes.right, CFG.lanes.right.policy); this.update();
+    $("#leftPol").onchange = e => { this.L.configure(CFG.lanes.left, e.target.value); this.update(); };
+    $("#rightPol").onchange = e => { this.R.configure(CFG.lanes.right, e.target.value); this.update(); };
+    $("#composer").onsubmit = e => { e.preventDefault(); this.run(); };
+    $("#prompt").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.run(); } });
+    $("#stopBtn").onclick = () => this.stop();
+    if (new URLSearchParams(location.search).get("autorun")) this.run();     // ?autorun=1 starts the loaded task (demo convenience)
+  }
+};
+App.boot();
+})();
+</script>
+</body>
+</html>

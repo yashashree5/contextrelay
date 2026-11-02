@@ -1,0 +1,194 @@
+[
+ {
+  "question": "Among Noah Okafor, Zoe Okafor and Elsa Garcia, who has the most pending orders? Answer with their full name only.",
+  "answer": "Zoe Okafor",
+  "kind": "name",
+  "candidates": [
+   "Noah Okafor",
+   "Zoe Okafor",
+   "Elsa Garcia"
+  ],
+  "id": "dev-most_pending-0"
+ },
+ {
+  "question": "Among Ava Patel, Ryan Silva and Kai Fischer, who has the most pending orders? Answer with their full name only.",
+  "answer": "Kai Fischer",
+  "kind": "name",
+  "candidates": [
+   "Ava Patel",
+   "Ryan Silva",
+   "Kai Fischer"
+  ],
+  "id": "dev-most_pending-1"
+ },
+ {
+  "question": "Among Owen Chen, Lily Novak and Maya Kowalski, who has the most pending orders? Answer with their full name only.",
+  "answer": "Lily Novak",
+  "kind": "name",
+  "candidates": [
+   "Owen Chen",
+   "Lily Novak",
+   "Maya Kowalski"
+  ],
+  "id": "dev-most_pending-2"
+ },
+ {
+  "question": "Among Jack Kowalski, Lena Larsen and Ivy Fischer, who has the most pending orders? Answer with their full name only.",
+  "answer": "Ivy Fischer",
+  "kind": "name",
+  "candidates": [
+   "Jack Kowalski",
+   "Lena Larsen",
+   "Ivy Fischer"
+  ],
+  "id": "dev-most_pending-3"
+ },
+ {
+  "question": "Among Jack Patel, Zoe Moreau and Liam Silva, who has the most pending orders? Answer with their full name only.",
+  "answer": "Zoe Moreau",
+  "kind": "name",
+  "candidates": [
+   "Jack Patel",
+   "Zoe Moreau",
+   "Liam Silva"
+  ],
+  "id": "dev-most_pending-4"
+ },
+ {
+  "question": "Between Nora Reyes and Ryan Reyes, who spent more in total on delivered orders in May 2026? Answer with their full name only.",
+  "answer": "Ryan Reyes",
+  "kind": "name",
+  "candidates": [
+   "Nora Reyes",
+   "Ryan Reyes"
+  ],
+  "id": "dev-spend_compare-0"
+ },
+ {
+  "question": "Between Ryan Kim and Elsa Ibrahim, who spent more in total on delivered orders in May 2026? Answer with their full name only.",
+  "answer": "Ryan Kim",
+  "kind": "name",
+  "candidates": [
+   "Ryan Kim",
+   "Elsa Ibrahim"
+  ],
+  "id": "dev-spend_compare-1"
+ },
+ {
+  "question": "Between Lily Novak and Ryan Reyes, who spent more in total on delivered orders in April 2026? Answer with their full name only.",
+  "answer": "Lily Novak",
+  "kind": "name",
+  "candidates": [
+   "Lily Novak",
+   "Ryan Reyes"
+  ],
+  "id": "dev-spend_compare-2"
+ },
+ {
+  "question": "Between Ethan Costa and Elsa Haddad, who spent more in total on delivered orders in June 2026? Answer with their full name only.",
+  "answer": "Elsa Haddad",
+  "kind": "name",
+  "candidates": [
+   "Ethan Costa",
+   "Elsa Haddad"
+  ],
+  "id": "dev-spend_compare-3"
+ },
+ {
+  "question": "Between Mia Rossi and Ava Larsen, who spent more in total on delivered orders in January 2026? Answer with their full name only.",
+  "answer": "Mia Rossi",
+  "kind": "name",
+  "candidates": [
+   "Mia Rossi",
+   "Ava Larsen"
+  ],
+  "id": "dev-spend_compare-4"
+ },
+ {
+  "question": "Look at Mia Novak's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "58",
+  "kind": "number",
+  "candidates": [],
+  "id": "dev-cheaper_in_category-1"
+ },
+ {
+  "question": "Look at Ivy Costa's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "11",
+  "kind": "number",
+  "candidates": [],
+  "id": "dev-cheaper_in_category-3"
+ },
+ {
+  "question": "Look at Noah Berg's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "23",
+  "kind": "number",
+  "candidates": [],
+  "id": "dev-cheaper_in_category-4"
+ },
+ {
+  "question": "Look at Lena Chen's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "37",
+  "kind": "number",
+  "candidates": [],
+  "id": "dev-cheaper_in_category-5"
+ },
+ {
+  "question": "Look at Mia Kim's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "35",
+  "kind": "number",
+  "candidates": [],
+  "id": "dev-cheaper_in_category-6"
+ },
+ {
+  "question": "Of the customers in Seattle whose first name starts with 'I', which one placed the most orders in February 2026? Answer with their email address only.",
+  "answer": "ivy.larsen22@example.com",
+  "kind": "email",
+  "candidates": [
+   "ivy.larsen22@example.com",
+   "ivy.patel125@example.com"
+  ],
+  "id": "dev-busiest_in_city-0"
+ },
+ {
+  "question": "Of the customers in Phoenix whose first name starts with 'F', which one placed the most orders in February 2026? Answer with their email address only.",
+  "answer": "finn.kowalski72@example.com",
+  "kind": "email",
+  "candidates": [
+   "finn.kowalski72@example.com",
+   "finn.reyes164@example.com"
+  ],
+  "id": "dev-busiest_in_city-1"
+ },
+ {
+  "question": "Of the customers in Austin whose first name starts with 'M', which one placed the most orders in May 2026? Answer with their email address only.",
+  "answer": "maya.berg52@example.com",
+  "kind": "email",
+  "candidates": [
+   "mia.rossi8@example.com",
+   "maya.berg52@example.com",
+   "mia.garcia140@example.com"
+  ],
+  "id": "dev-busiest_in_city-2"
+ },
+ {
+  "question": "Of the customers in Austin whose first name starts with 'R', which one placed the most orders in May 2026? Answer with their email address only.",
+  "answer": "ryan.reyes190@example.com",
+  "kind": "email",
+  "candidates": [
+   "ruby.nguyen97@example.com",
+   "ryan.haddad134@example.com",
+   "ryan.reyes190@example.com"
+  ],
+  "id": "dev-busiest_in_city-4"
+ },
+ {
+  "question": "Of the customers in Seattle whose first name starts with 'F', which one placed the most orders in February 2026? Answer with their email address only.",
+  "answer": "finn.larsen84@example.com",
+  "kind": "email",
+  "candidates": [
+   "finn.larsen84@example.com",
+   "finn.kim119@example.com"
+  ],
+  "id": "dev-busiest_in_city-5"
+ }
+]

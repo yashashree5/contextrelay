@@ -1,0 +1,953 @@
+<title>ContextRelay Evidence Board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a relay control room. One shared turn clock drives the 3D stage and the side-by-side replay; evidence panels follow in the order judges score them. */
+:root {
+  color-scheme: dark;
+  --bg: #101218;
+  --panel: #171a22;
+  --panel-2: #1f232d;
+  --rule: #2b303c;
+  --ink: #ecebe6;
+  --ink-2: #b6b9c6;
+  --ink-3: #868a9c;
+  --s-full: #3987e5;
+  --s-truncate: #d95926;
+  --s-relay_rewrite: #199e70;
+  --s-relay_append: #c98500;
+  --s-frontier: #d55181;
+  --s-other: #9085e9;
+  --good: #46b06a;
+  --bad: #e66767;
+  --hatch: rgba(236,235,230,.08);
+  --glow: rgba(201,133,0,.18);
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --r: 10px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f2f3f6; --panel: #ffffff; --panel-2: #e9ebf0; --rule: #d5d8e0;
+    --ink: #14161c; --ink-2: #474b59; --ink-3: #686c7c;
+    --s-full: #2a78d6; --s-truncate: #eb6834; --s-relay_rewrite: #1baf7a; --s-relay_append: #eda100; --s-frontier: #e87ba4; --s-other: #6250d6;
+    --good: #1f7a3d; --bad: #c4302b; --hatch: rgba(20,22,28,.06); --glow: rgba(237,161,0,.16);
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f2f3f6; --panel: #ffffff; --panel-2: #e9ebf0; --rule: #d5d8e0;
+  --ink: #14161c; --ink-2: #474b59; --ink-3: #686c7c;
+  --s-full: #2a78d6; --s-truncate: #eb6834; --s-relay_rewrite: #1baf7a; --s-relay_append: #eda100; --s-frontier: #e87ba4; --s-other: #6250d6;
+  --good: #1f7a3d; --bad: #c4302b; --hatch: rgba(20,22,28,.06); --glow: rgba(237,161,0,.16);
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font: 15px/1.55 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 48px;
+}
+.wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: -.01em; }
+h1 { font-size: clamp(30px, 4.4vw, 50px); font-weight: 800; line-height: 1.02; }
+h2 { font-size: 24px; font-weight: 700; }
+h3 { font-size: 16px; font-weight: 700; }
+p { margin: 0; }
+.mono, .num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.eyebrow { font: 600 11px/1.2 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.muted { color: var(--ink-2); }
+.faint { color: var(--ink-3); }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--s-relay_append); outline-offset: 2px; }
+
+/* top bar */
+.top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding-block: 18px 0; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.mark { width: 30px; height: 30px; border-radius: 8px; background: conic-gradient(from 200deg, var(--s-full), var(--s-relay_append), var(--s-full)); position: relative; }
+.mark::after { content: ""; position: absolute; inset: 7px; border-radius: 4px; background: var(--bg); }
+.brand b { font: 700 18px var(--f-display); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: 500 12px/1 var(--f-mono); padding: 7px 10px; border: 1px solid var(--rule); border-radius: 999px; color: var(--ink-2); white-space: nowrap; }
+.chip strong { color: var(--ink); font-weight: 600; }
+
+.mockbar { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border: 1px dashed var(--ink-3); border-radius: var(--r);
+  background: repeating-linear-gradient(135deg, var(--hatch) 0 8px, transparent 8px 16px); }
+.mockbar b { font-family: var(--f-mono); letter-spacing: .08em; }
+
+/* hero */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 28px; align-items: end; }
+.hero .lede { font-size: 17px; color: var(--ink-2); max-width: 60ch; margin-top: 12px; }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.steps li { counter-increment: s; padding: 12px; border-top: 2px solid var(--s-relay_append); background: var(--panel); border-radius: 0 0 8px 8px; font-size: 13px; color: var(--ink-2); }
+.steps li::before { content: counter(s); display: block; font: 700 12px var(--f-mono); color: var(--s-relay_append); margin-bottom: 4px; }
+.steps li b { color: var(--ink); display: block; font-size: 14px; }
+
+/* stage */
+.stage { position: relative; border-radius: 14px; overflow: hidden; background:
+  radial-gradient(120% 90% at 50% 0%, var(--glow), transparent 60%), var(--panel); border: 1px solid var(--rule); }
+#gl { display: block; width: 100%; height: 480px; cursor: grab; touch-action: pan-y; }
+#gl:active { cursor: grabbing; }
+.labels { position: absolute; inset: 0; pointer-events: none; }
+.lbl { position: absolute; transform: translate(-50%, -100%); font: 600 11px/1.2 var(--f-mono); white-space: nowrap; color: var(--ink); text-shadow: 0 1px 2px var(--bg), 0 0 6px var(--bg); }
+.lbl.lane { transform: translate(-50%, 0); font: 700 13px var(--f-display); text-align: center; }
+.lbl.lane small { display: block; font: 500 10px var(--f-mono); color: var(--ink-3); letter-spacing: .08em; text-transform: uppercase; }
+.lbl.tick { color: var(--ink-3); font-weight: 400; transform: translate(-100%, -50%); }
+.lbl.vault { color: var(--ink-2); font-weight: 400; }
+.hud { position: absolute; left: 14px; top: 14px; right: 14px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; pointer-events: none; }
+.hud > * { pointer-events: auto; }
+.legend3d { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); background: color-mix(in srgb, var(--panel) 82%, transparent); padding: 8px 10px; border-radius: 8px; border: 1px solid var(--rule); max-width: 560px; }
+.legend3d span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.sw.cached { background: transparent; border: 1.5px solid var(--ink-2); }
+.sw.uncached { background: var(--ink-2); }
+.sw.brk { background: var(--bad); height: 3px; }
+.sw.vault { border: 1.5px dashed var(--ink-2); }
+.turnbig { text-align: right; background: color-mix(in srgb, var(--panel) 82%, transparent); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--rule); }
+.turnbig .num { font-size: 28px; font-weight: 600; line-height: 1; }
+.srcbadge { font: 600 11px/1.3 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; padding: 7px 10px; border-radius: 8px; border: 1px dashed var(--ink-3); color: var(--ink-2); background: color-mix(in srgb, var(--panel) 82%, transparent); align-self: flex-start; }
+.srcbadge.real { border-style: solid; color: var(--good); }
+.beats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; list-style: none; margin: 0; padding: 0; counter-reset: b; }
+.beats a { counter-increment: b; display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 12px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--panel); color: var(--ink); text-decoration: none; font-size: 13px; }
+.beats a:hover { border-color: var(--s-relay_append); }
+.beats a::before { content: "Beat " counter(b); font: 600 11px var(--f-mono); color: var(--s-relay_append); letter-spacing: .06em; text-transform: uppercase; }
+.beats b { font: 700 15px/1.2 var(--f-display); }
+.beats span { color: var(--ink-2); }
+.estnote { font-size: 13px; color: var(--ink-2); flex: 1 1 100%; }
+.calc input[type=range] { accent-color: var(--s-relay_append); width: 100%; }
+.glfail { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--ink-2); }
+
+.transport { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--rule); background: var(--panel); }
+.btn { border: 1px solid var(--rule); background: var(--panel-2); border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 600; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+.btn:hover { border-color: var(--ink-3); }
+.btn.primary { background: var(--s-relay_append); border-color: transparent; color: #14161c; }
+.transport input[type=range] { flex: 1 1 180px; accent-color: var(--s-relay_append); }
+.transport select { background: var(--panel-2); border: 1px solid var(--rule); border-radius: 8px; padding: 7px 10px; max-width: 100%; }
+.transport label { font-size: 12px; color: var(--ink-3); display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* replay */
+.qline { padding: 14px 16px; background: var(--panel); border-radius: var(--r); border: 1px solid var(--rule); display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.qline q { font-size: 16px; quotes: none; flex: 1 1 400px; }
+.race { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.lanecol { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r); display: flex; flex-direction: column; min-width: 0; }
+.lanehead { padding: 14px 16px 12px; border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 10px; }
+.lanehead .row { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.lanehead select { background: var(--panel-2); border: 1px solid var(--rule); border-radius: 8px; padding: 5px 8px; font-weight: 600; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.meter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.meter div { display: flex; flex-direction: column; }
+.meter .num { font-size: 22px; font-weight: 600; line-height: 1.1; }
+.meter .eyebrow { font-size: 10px; }
+.mbar { height: 8px; border-radius: 4px; background: var(--panel-2); position: relative; overflow: hidden; }
+.mbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+.mbar i.c { opacity: .38; }
+.feed { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; max-height: 560px; overflow-y: auto; }
+.msg { border-radius: 8px; padding: 10px 12px; font-size: 13px; animation: rise .45s cubic-bezier(.2,.8,.2,1) both; min-width: 0; }
+.msg.call { background: var(--panel-2); font-family: var(--f-mono); font-size: 12.5px; }
+.msg.call .fn { font-weight: 600; }
+.msg.tool { border: 1px solid var(--rule); }
+.msg.tool pre { margin: 6px 0 0; font: 11.5px/1.5 var(--f-mono); white-space: pre-wrap; word-break: break-all; color: var(--ink-2); max-height: 150px; overflow: hidden; position: relative; }
+.msg.tool pre.long::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: linear-gradient(transparent, var(--panel)); }
+.msg .meta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font: 500 11px var(--f-mono); color: var(--ink-3); }
+.msg .ref { color: var(--ink); background: var(--glow); border-radius: 4px; padding: 0 3px; font-weight: 600; }
+.sizebar { height: 4px; border-radius: 2px; background: var(--panel-2); margin-top: 6px; position: relative; overflow: hidden; }
+.sizebar i { position: absolute; left: 0; top: 0; bottom: 0; }
+.tag { font: 600 10px/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; padding: 4px 6px; border-radius: 4px; border: 1px solid currentColor; }
+.tag.edit { color: var(--bad); }
+.tag.exp { color: var(--s-relay_append); }
+.answer { margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--rule); display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.thinking { font: 12px var(--f-mono); color: var(--ink-3); display: flex; gap: 6px; align-items: center; }
+.thinking i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); animation: blink 1s infinite; }
+@keyframes rise { from { opacity: .001; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes blink { 50% { opacity: .2; } }
+
+/* status pills */
+.pill { display: inline-flex; gap: 6px; align-items: center; font: 600 11px/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; padding: 6px 9px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.pass { color: var(--good); }
+.pill.fail { color: var(--bad); }
+.pill.mock, .pill.missing { color: var(--ink-3); border-style: dashed; }
+
+/* sections */
+section { display: flex; flex-direction: column; gap: 14px; }
+.sechead { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; }
+.sechead p { max-width: 70ch; }
+.panel { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r); padding: 16px; min-width: 0; }
+
+.claims { display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: var(--r); background: var(--panel); }
+.claim { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.1fr) minmax(0, 1fr) auto; gap: 16px; padding: 14px 16px; align-items: center; }
+.claim + .claim { border-top: 1px solid var(--rule); }
+.claim .bars { display: flex; flex-direction: column; gap: 5px; }
+.claim .bars div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: center; font: 11px var(--f-mono); color: var(--ink-2); }
+.claim .bars span.track { height: 8px; background: var(--panel-2); border-radius: 0 4px 4px 0; position: relative; }
+.claim .bars span.track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; transform-origin: left; animation: grow .9s cubic-bezier(.2,.8,.2,1) both; }
+.claim .measured { font: 600 15px var(--f-mono); }
+
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.chart { display: flex; flex-direction: column; gap: 8px; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart text { fill: var(--ink-2); font: 11px var(--f-mono); }
+.chart .ttl { fill: var(--ink); }
+.chart .gridl { stroke: var(--rule); stroke-width: 1; }
+.chart .axis { stroke: var(--ink-3); stroke-width: 1; }
+.chart .hit { fill: transparent; cursor: crosshair; }
+.chart .bar { transform-box: fill-box; transform-origin: left center; animation: grow .9s cubic-bezier(.2,.8,.2,1) both; }
+.chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .line.draw { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw 1.4s cubic-bezier(.3,.6,.2,1) forwards; }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.keyrow { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); }
+.keyrow span { display: inline-flex; gap: 6px; align-items: center; }
+
+#tip { position: fixed; z-index: 20; pointer-events: none; background: var(--panel-2); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; font: 12px/1.45 var(--f-mono); box-shadow: 0 8px 24px rgba(0,0,0,.25); max-width: 280px; }
+#tip b { font-weight: 600; }
+
+.tablewrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: var(--r); background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 860px; font-size: 13px; }
+th, td { text-align: right; padding: 10px 12px; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; white-space: nowrap; }
+th { font: 600 11px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+th:first-child, td:first-child { text-align: left; }
+td { font-family: var(--f-mono); }
+td:first-child { font-family: var(--f-body); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+tr.ours td { background: var(--glow); }
+
+.calc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px; align-items: start; }
+.calc label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.calc input[type=number] { background: var(--panel-2); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; font: 600 20px var(--f-mono); width: 100%; }
+.big { font: 800 40px/1 var(--f-display); letter-spacing: -.02em; }
+.costrows { display: flex; flex-direction: column; gap: 8px; }
+.costrows div { display: grid; grid-template-columns: 120px minmax(0, 1fr) 110px; gap: 10px; align-items: center; font-size: 13px; }
+.costrows .track { height: 10px; background: var(--panel-2); border-radius: 0 5px 5px 0; position: relative; }
+.costrows .track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 5px 5px 0; transition: width .5s; }
+.costrows .num { text-align: right; }
+
+.rubric { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.rub { padding: 14px; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r); display: flex; flex-direction: column; gap: 8px; }
+.rub .w { font: 800 30px/1 var(--f-display); }
+.rub .wbar { height: 4px; border-radius: 2px; background: var(--s-relay_append); }
+.rub p { font-size: 13px; color: var(--ink-2); }
+.rub a { color: var(--ink); }
+.checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.checks label { display: flex; gap: 10px; align-items: flex-start; padding: 12px; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--r); cursor: pointer; font-size: 13px; }
+.checks input { accent-color: var(--good); margin-top: 3px; width: 16px; height: 16px; flex: none; }
+.checks b { display: block; font-size: 14px; }
+
+.notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.notes ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
+footer { color: var(--ink-3); font-size: 12px; font-family: var(--f-mono); }
+
+@media (max-width: 980px) {
+  .hero, .calc, .notes { grid-template-columns: 1fr; }
+  .grid3 { grid-template-columns: 1fr; }
+  .rubric { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .beats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .claim { grid-template-columns: minmax(0, 1fr) auto; }
+  .claim .bars, .claim .cmp { grid-column: 1 / -1; }
+  .checks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .race, .grid2 { grid-template-columns: 1fr; }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #gl { height: 380px; }
+  .rubric, .checks { grid-template-columns: 1fr; }
+  .beats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .costrows div { grid-template-columns: 96px minmax(0, 1fr) 90px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .chart .line.draw { stroke-dashoffset: 0; }
+}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><b>ContextRelay</b><span class="faint mono" style="font-size:12px">evidence board</span></div>
+    <div class="chips" id="chips"></div>
+  </header>
+
+  <div class="mockbar" id="mockbar" hidden>
+    <b>MOCK</b>
+    <p>This page was built from the offline mock server. Every number below only proves the pipeline runs. It is not a result. Run <span class="mono">run.py</span> against Fireworks, then rebuild this page.</p>
+  </div>
+
+  <div class="hero">
+    <div>
+      <div class="eyebrow">Cache-aware context for tool-calling agents</div>
+      <h1>Cut the tokens you actually pay for.</h1>
+      <p class="lede">Agents resend their whole history every turn. Shrinking it by editing earlier turns throws away the provider's prompt cache. ContextRelay stores raw tool output outside the prompt and only ever appends, so the prompt stays small and the cache stays warm.</p>
+    </div>
+    <ol class="steps" aria-label="How ContextRelay handles each tool result">
+      <li><b>Offload</b>Raw JSON goes to the ref store under an id like ref_2.</li>
+      <li><b>Summarize</b>Rule-based: row count, counts by status, sums, key fields.</li>
+      <li><b>Append</b>Only the summary and pointer enter the prompt. Never edited later.</li>
+      <li><b>Expand</b>The agent pulls exact rows back with expand(ref_id).</li>
+    </ol>
+  </div>
+
+  <nav aria-label="Pitch path">
+    <ol class="beats">
+      <li><a href="#h-stage"><b>The bill grows every turn</b><span>Full-history towers balloon as outputs pile up.</span></a></li>
+      <li><a href="#h-stage"><b>The obvious fix backfires</b><span>Truncate sends less, but more of it is uncached.</span></a></li>
+      <li><a href="#h-race"><b>Append, don't edit</b><span>ContextRelay stays small and keeps the cache.</span></a></li>
+      <li><a href="#h-claims"><b>It's the cache, not just fewer tokens</b><span>Relay-rewrite uses the same summaries but edits history.</span></a></li>
+      <li><a href="#h-results"><b>Same answers</b><span>Pass rates, paired tests, expand calls.</span></a></li>
+      <li><a href="#h-biz"><b>Money and speed</b><span>Cost per 1,000 tasks and time to first token.</span></a></li>
+    </ol>
+  </nav>
+
+  <section aria-labelledby="h-stage">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">Behind the scenes · measured per model call</div>
+        <h2 id="h-stage">The prompt, turn by turn</h2>
+      </div>
+      <p class="muted">Each tower is one model call. Height is input tokens reported by the server. The hollow part was served from the prompt cache; the solid part was read fresh. Red rings mark where a policy edited history and the cache stopped matching. Drag to rotate.</p>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="gl" aria-label="3D chart of input tokens per model call for each context policy"></canvas>
+      <div class="labels" id="labels"></div>
+      <div class="hud">
+        <div class="legend3d">
+          <span><i class="sw cached"></i>Cached input</span>
+          <span><i class="sw uncached"></i>Uncached input</span>
+          <span><i class="sw brk"></i>Cache break</span>
+          <span><i class="sw vault"></i>Ref store (outside the prompt)</span>
+        </div>
+        <div class="srcbadge" id="srcBadge"></div>
+        <div class="turnbig"><div class="eyebrow">Model call</div><div class="num" id="turnNum">1</div></div>
+      </div>
+    </div>
+    <div class="transport panel" style="padding:12px 14px">
+      <button class="btn primary" id="play" type="button">Play</button>
+      <button class="btn" id="step" type="button">Next call</button>
+      <button class="btn" id="reset" type="button">Restart</button>
+      <input type="range" id="scrub" min="1" max="1" value="1" aria-label="Model call">
+      <label>Task <select id="taskSel"></select></label>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-race">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">Proof example · same task, same model</div>
+        <h2 id="h-race">Baseline vs ours, side by side</h2>
+      </div>
+      <p class="muted">Pick a task above. Estimates replay the sizes from the Proof by Example doc. Measured runs replay the exact messages the model saw on its last call, with token counts from the server's usage report. Both follow the same clock as the 3D view.</p>
+    </div>
+    <div class="qline"><span class="eyebrow" id="qkind">Question</span><q id="question"></q><span class="mono faint" id="goldline"></span><p class="estnote" id="estnote" hidden></p></div>
+    <div class="race">
+      <div class="lanecol" id="laneA"></div>
+      <div class="lanecol" id="laneB"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-claims">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">Benchmark evaluation · 40% of the score</div>
+        <h2 id="h-claims">Claims against pre-registered bars</h2>
+      </div>
+      <p class="muted" id="barsNote"></p>
+    </div>
+    <div class="claims" id="claims"></div>
+  </section>
+
+  <section aria-labelledby="h-results">
+    <div class="sechead">
+      <div>
+        <div class="eyebrow">All tasks · all repeats</div>
+        <h2 id="h-results">Results by policy</h2>
+      </div>
+      <div class="keyrow" id="seriesKey"></div>
+    </div>
+    <div class="grid2">
+      <div class="panel chart"><h3>Pass rate with 95% bootstrap CI</h3><svg id="cPass"></svg></div>
+      <div class="panel chart"><h3>Input tokens per task</h3><div class="keyrow"><span><i class="sw uncached"></i>Not cached</span><span><i class="sw cached"></i>Served from cache</span></div><svg id="cTokens"></svg></div>
+      <div class="panel chart"><h3>Cost per 1,000 tasks</h3><svg id="cCost"></svg></div>
+      <div class="panel chart"><h3>Time to first token, median and p95</h3><svg id="cTtft"></svg></div>
+    </div>
+    <div class="grid3">
+      <div class="panel chart"><h3>Input tokens sent, by call</h3><svg id="lPrompt"></svg></div>
+      <div class="panel chart"><h3>Input tokens not served from cache</h3><svg id="lUncached"></svg></div>
+      <div class="panel chart"><h3>Median time to first token, by call</h3><svg id="lTtft"></svg></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-table">
+    <div class="sechead"><div><div class="eyebrow">The guide's results table</div><h2 id="h-table">Numbers</h2></div></div>
+    <div class="tablewrap"><table id="table"></table></div>
+    <div class="panel"><h3>Paired tests (exact McNemar on the same tasks and repeats)</h3><div id="paired" class="mono" style="font-size:13px;margin-top:8px;display:flex;flex-direction:column;gap:4px"></div></div>
+  </section>
+
+  <section aria-labelledby="h-biz">
+    <div class="sechead">
+      <div><div class="eyebrow">Business value · 25% of the score</div><h2 id="h-biz">What it costs at your volume</h2></div>
+      <p class="muted">Monthly spend per policy from the measured tokens per task. Move the cache discount to see the key point from the proof examples: the deeper the provider's cache discount, the worse truncation looks.</p>
+    </div>
+    <div class="panel calc">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <label for="vol">Agent tasks per month<input type="number" id="vol" min="0" step="1000" value="100000"></label>
+        <label for="disc">Cached-token discount: <b class="mono" id="discOut"></b><input type="range" id="disc" min="0" max="95" step="5" value="50"></label>
+        <div><div class="eyebrow">Saved vs baseline each month</div><div class="big num" id="saved">$0</div><p class="muted" id="savedNote" style="margin-top:6px"></p></div>
+      </div>
+      <div class="costrows" id="costrows"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-sub">
+    <div class="sechead">
+      <div><div class="eyebrow">Submission criteria</div><h2 id="h-sub">Where each judging criterion is answered</h2></div>
+      <p class="muted">Tick the required materials as they are done. Ticks are saved in this browser only.</p>
+    </div>
+    <div class="rubric" id="rubric"></div>
+    <div class="checks" id="checks"></div>
+  </section>
+
+  <section aria-labelledby="h-method">
+    <div class="sechead"><div><div class="eyebrow">Method, disclosure, limits</div><h2 id="h-method">How these numbers were made</h2></div></div>
+    <div class="notes">
+      <div class="panel"><h3>Setup</h3><ul id="setup"></ul></div>
+      <div class="panel"><h3>Limitations and disclosure</h3><ul>
+        <li>Synthetic shop data (seeded SQLite). Payloads mimic real API verbosity but are not production traffic.</li>
+        <li>One open model per run. Results may not transfer to other models or providers.</li>
+        <li>Time to first token depends on shared provider load. Medians and p95 are reported, never a single mean.</li>
+        <li>The rule-based summarizer can drop a fact the agent needs; the expand count and failure review measure how often.</li>
+        <li>Pass bars were set before the real run and are listed with each claim.</li>
+        <li>Code written during the event with help from an AI coding assistant (Claude). Third-party: OpenAI Python SDK, NumPy, SciPy, Matplotlib, three.js.</li>
+      </ul></div>
+    </div>
+    <footer id="foot"></footer>
+  </section>
+</div>
+<div id="tip" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const D = /*__CONTEXTRELAY_DATA__*/null;
+(function () {
+"use strict";
+if (!D) { document.querySelector(".wrap").insertAdjacentHTML("afterbegin", "<p class='panel'>No data baked in. Run build_dashboard.py.</p>"); return; }
+const $ = s => document.querySelector(s);
+const P = D.policies, S = D.summary, M = D.meta;
+const OURS = M.ours, BASE = M.baseline;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const col = p => css("--s-" + p) || css("--s-other");
+const fmt = (v, d = 0) => v == null || !isFinite(v) ? "n/a" : Number(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+const kfmt = v => v >= 1000 ? fmt(v / 1000, v >= 10000 ? 0 : 1) + "k" : fmt(v);
+const money = (v, d = 2) => v == null || !isFinite(v) ? "n/a" : "$" + fmt(v, d);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const PI = D.policy_info || {};
+const info = p => PI[p] || S[p] || {};
+const label = p => info(p).label || p;
+const role = p => info(p).role || "";
+const edits = p => !!info(p).edits_history;
+const ORDER = ["frontier", "full", "truncate", "relay_rewrite", "relay_append"];
+const EX = {}, QS = {}, EST = {};
+(D.estimates || []).forEach(e => {
+  EX[e.id] = {}; QS[e.id] = e.question; EST[e.id] = e;
+  for (const p in e.turns) {
+    const msgs = [];
+    e.tools.forEach((t, i) => { msgs.push({ kind: "call", name: t.name, args: t.detail }); msgs.push({ kind: "tool", name: t.name, raw_chars: t.raw * 4, est: t, idx: i }); });
+    msgs.push({ kind: "call", name: "submit_answer", args: "" });
+    EX[e.id][p] = { estimate: true, passed: null, answer: null, gold: e.gold, expands: 0, messages: msgs,
+      turns: e.turns[p].map(([sent, nc], k) => ({ turn: k + 1, prompt: sent, cached: sent - nc, ttft: null })) };
+  }
+});
+Object.keys(D.examples).forEach(t => { EX[t] = D.examples[t]; QS[t] = D.questions[t]; });
+const isEst = () => !!EST[state.task];
+const cachedOK = () => isEst() || M.cached_reported;
+const lanes = () => { const ex = EX[state.task] || {}; return [...ORDER, ...P.filter(p => !ORDER.includes(p))].filter(p => ex[p]); };
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+/* ---------- header ---------- */
+$("#mockbar").hidden = !M.mock;
+$("#chips").innerHTML = [
+  ["Model", M.models.join(", ")], ["Tasks", M.tasks], ["Repeats", M.repeats], ["Model calls", fmt(M.model_calls)],
+  ["Built", M.generated]
+].map(([k, v]) => `<span class="chip">${k} <strong>${esc(v)}</strong></span>`).join("");
+$("#seriesKey").innerHTML = P.map(p => `<span><i class="dot" style="background:${col(p)}"></i>${esc(label(p))} <span class="faint">${esc(role(p))}</span></span>`).join("");
+
+/* ---------- tooltip ---------- */
+const tip = $("#tip");
+function showTip(html, ev) { tip.innerHTML = html; tip.hidden = false; moveTip(ev); }
+function moveTip(ev) { const w = tip.offsetWidth, h = tip.offsetHeight; let x = ev.clientX + 14, y = ev.clientY + 14; if (x + w > innerWidth - 8) x = ev.clientX - w - 14; if (y + h > innerHeight - 8) y = ev.clientY - h - 14; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip() { tip.hidden = true; }
+function hover(node, fn) { node.addEventListener("pointerenter", e => showTip(fn(), e)); node.addEventListener("pointermove", moveTip); node.addEventListener("pointerleave", hideTip); }
+
+/* ---------- state ---------- */
+const measured = Object.keys(D.examples), estIds = Object.keys(EST);
+const state = { task: (M.mock && estIds.length) ? estIds[estIds.length - 1] : (measured[0] || estIds[0]), turn: 1, playing: false, laneA: BASE, laneB: OURS };
+const taskSel = $("#taskSel");
+taskSel.innerHTML = (estIds.length ? `<optgroup label="Expected · estimates from Proof by Example">${estIds.map(t => `<option value="${t}">${esc(EST[t].title)}</option>`).join("")}</optgroup>` : "") +
+  `<optgroup label="${M.mock ? "Mock runs · pipeline test only" : "Measured runs"}">${measured.map(t => {
+    const ex = EX[t], a = ex[BASE], b = ex[OURS];
+    const mark = !M.mock && a && b ? ` · ${a.passed ? "pass" : "fail"} / ${b.passed ? "pass" : "fail"}` : "";
+    return `<option value="${esc(t)}">${esc(t)}${mark}</option>`;
+  }).join("")}</optgroup>`;
+function maxTurn() { const ex = EX[state.task] || {}; return Math.max(1, ...lanes().map(p => ex[p].turns.length)); }
+const listeners = [];
+function setTurn(t) { state.turn = Math.max(1, Math.min(maxTurn(), t)); $("#scrub").value = state.turn; $("#turnNum").textContent = state.turn + " / " + maxTurn(); listeners.forEach(f => f()); }
+function setTask(t) {
+  state.task = t; taskSel.value = t;
+  const LL = lanes();
+  if (!LL.includes(state.laneA)) state.laneA = LL.includes(BASE) ? BASE : LL[0];
+  if (!LL.includes(state.laneB)) state.laneB = LL.includes(OURS) ? OURS : LL[LL.length - 1];
+  const b = $("#srcBadge");
+  b.className = "srcbadge" + (!isEst() && !M.mock ? " real" : "");
+  b.textContent = isEst() ? "Expected · estimate, not measured" : M.mock ? "Mock run · pipeline test, not a result" : "Measured · " + M.models.join(", "); $("#scrub").max = maxTurn(); stop(); listeners.forEach(f => f(true)); setTurn(1); }
+let timer = null;
+function stop() { state.playing = false; clearInterval(timer); $("#play").textContent = "Play"; }
+function play() {
+  if (state.turn >= maxTurn()) setTurn(1);
+  state.playing = true; $("#play").textContent = "Pause";
+  timer = setInterval(() => { if (state.turn >= maxTurn()) return stop(); setTurn(state.turn + 1); }, reduce ? 900 : 1500);
+}
+$("#play").onclick = () => state.playing ? stop() : play();
+$("#step").onclick = () => { stop(); setTurn(state.turn >= maxTurn() ? 1 : state.turn + 1); };
+$("#reset").onclick = () => { stop(); setTurn(1); };
+$("#scrub").oninput = e => { stop(); setTurn(+e.target.value); };
+taskSel.onchange = e => setTask(e.target.value);
+
+/* ---------- replay ---------- */
+function steps(ex) {
+  const out = []; let cur = null;
+  for (const m of ex.messages) {
+    if (m.kind === "call") { cur = { call: m, tool: null }; out.push(cur); }
+    else if (m.kind === "tool" && cur && !cur.tool) cur.tool = m;
+    else if (m.kind === "text") out.push({ text: m });
+  }
+  return out;
+}
+function hiRefs(s) { return esc(s).replace(/ref_\d+/g, r => `<span class="ref">${r}</span>`); }
+function toolHtml(p, m) {
+  const tok = Math.round(m.chars / 4), raw = m.raw_chars;
+  const editsHistory = S[p] && S[p].edits_history;
+  const omitted = m.text.startsWith("[output omitted");
+  const summarized = m.text.startsWith("[ContextRelay");
+  let tag = "";
+  if (editsHistory && (omitted || (p === "relay_rewrite" && summarized))) tag = `<span class="tag edit">Rewritten after it arrived</span>`;
+  const share = raw ? Math.min(1, m.chars / raw) : 1;
+  const note = raw && raw > m.chars ? `in prompt ${fmt(m.chars)} chars · raw ${fmt(raw)} chars ${summarized ? "kept in ref store" : "dropped"}` : `${fmt(m.chars)} chars ≈ ${fmt(tok)} tokens`;
+  return `<div class="meta"><span>${esc(m.name)} result</span>${tag}</div>
+    <pre class="${m.text.length > 500 ? "long" : ""}">${summarized ? hiRefs(m.text) : esc(m.text)}</pre>
+    <div class="meta" style="margin-top:6px"><span>${note}</span></div>
+    <div class="sizebar"><i style="width:${(share * 100).toFixed(1)}%;background:${col(p)}"></i></div>`;
+}
+function estToolHtml(p, m) {
+  const t = m.est, last2 = m.idx >= EST[state.task].tools.length - 2;
+  let body, share = 1, tag = `<span class="tag" style="color:var(--ink-3)">estimate</span>`;
+  if (p === "relay_append") {
+    body = t.summary != null ? `Summary of <b>${fmt(t.summary)} tok</b> appended with a ref. Raw ${fmt(t.raw)} tok kept in the ref store.` : `Short summary appended with a ref. Raw ${fmt(t.raw)} tok kept in the ref store (summary size not listed).`;
+    share = t.summary != null ? t.summary / t.raw : 0.15;
+  } else if (p === "truncate") {
+    body = last2 ? `Raw output, <b>${fmt(t.raw)} tok</b>. Still one of the last two results, so it stays raw.` : `Raw output, <b>${fmt(t.raw)} tok</b>. Replaced by a placeholder once two newer results arrive.`;
+    if (!last2) tag += ` <span class="tag edit">Edited later</span>`;
+  } else body = `Raw output, <b>${fmt(t.raw)} tok</b>. Stays in the prompt and is re-sent on every later call.`;
+  return `<div class="meta"><span>${esc(m.name)} result · ${esc(t.detail)}</span><span style="display:flex;gap:6px">${tag}</span></div>
+    <p style="margin-top:6px;font-size:13px">${body}</p><div class="sizebar"><i style="width:${(share * 100).toFixed(1)}%;background:${col(p)}"></i></div>`;
+}
+function laneSelect(which) {
+  return `<select aria-label="Policy for this column" data-which="${which}">${lanes().map(p => `<option value="${p}" ${state[which] === p ? "selected" : ""}>${esc(label(p))}</option>`).join("")}</select>`;
+}
+function renderLane(which, rebuild) {
+  const box = which === "laneA" ? $("#laneA") : $("#laneB");
+  const p = state[which], ex = (EX[state.task] || {})[p];
+  if (rebuild || !box.dataset.built || box.dataset.key !== state.task + p) {
+    box.dataset.built = 1; box.dataset.key = state.task + p; box.dataset.shown = 0;
+    box.innerHTML = `<div class="lanehead">
+        <div class="row"><span style="display:flex;gap:8px;align-items:center"><i class="dot" style="background:${col(p)}"></i>${laneSelect(which)}</span><span class="eyebrow">${esc(role(p))}</span></div>
+        <div class="meter">
+          <div><span class="eyebrow">Input tokens</span><span class="num" data-k="prompt">0</span></div>
+          <div><span class="eyebrow">Cached</span><span class="num" data-k="cached">0</span></div>
+          <div><span class="eyebrow">Tokens so far</span><span class="num" data-k="cum">0</span></div>
+        </div>
+        <div class="mbar"><i class="c" data-k="bc" style="background:${col(p)}"></i><i data-k="bu" style="background:${col(p)}"></i></div>
+      </div>
+      <div class="feed" data-k="feed"></div>
+      <div class="answer" data-k="ans"></div>`;
+    box.querySelector("select").onchange = e => { state[which] = e.target.value; renderLane(which, true); renderLane(which); };
+  }
+  if (!ex) { box.querySelector("[data-k=feed]").innerHTML = `<p class="faint">No transcript for this policy on this task.</p>`; return; }
+  const st = steps(ex), t = state.turn, n = ex.turns.length;
+  const shownTarget = Math.min(st.length, t);
+  const feed = box.querySelector("[data-k=feed]");
+  let shown = +box.dataset.shown;
+  if (shownTarget < shown) { feed.innerHTML = ""; shown = 0; }
+  for (let i = shown; i < shownTarget; i++) {
+    const s = st[i];
+    if (s.text) { feed.insertAdjacentHTML("beforeend", `<div class="msg call"><span class="faint">answered in text:</span> ${esc(s.text.text)}</div>`); continue; }
+    const isExp = s.call.name === "expand";
+    feed.insertAdjacentHTML("beforeend", `<div class="msg call"><span class="faint">call ${i + 1} →</span> <span class="fn">${esc(s.call.name)}</span>(${esc(s.call.args)}) ${isExp ? '<span class="tag exp">expand</span>' : ""}</div>`);
+    if (s.tool && s.call.name !== "submit_answer") feed.insertAdjacentHTML("beforeend", `<div class="msg tool">${s.tool.est ? estToolHtml(p, s.tool) : toolHtml(p, s.tool)}</div>`);
+  }
+  box.dataset.shown = shownTarget;
+  if (shownTarget > shown) feed.scrollTo({ top: feed.scrollHeight, behavior: reduce ? "auto" : "smooth" });
+  const k = Math.min(t, n) - 1, row = ex.turns[k] || { prompt: 0, cached: 0 };
+  const cum = ex.turns.slice(0, k + 1).reduce((a, r) => a + r.prompt, 0);
+  const peak = Math.max(1, ...lanes().map(q => Math.max(0, ...EX[state.task][q].turns.map(r => r.prompt))));
+  box.querySelector("[data-k=prompt]").textContent = fmt(row.prompt);
+  box.querySelector("[data-k=cached]").textContent = cachedOK() ? fmt(row.cached) : "n/a";
+  box.querySelector("[data-k=cum]").textContent = fmt(cum);
+  box.querySelector("[data-k=bc]").style.width = (row.cached / peak * 100) + "%";
+  const bu = box.querySelector("[data-k=bu]");
+  bu.style.left = (row.cached / peak * 100) + "%"; bu.style.width = ((row.prompt - row.cached) / peak * 100) + "%";
+  const ans = box.querySelector("[data-k=ans]");
+  if (t >= n && ex.estimate) {
+    ans.innerHTML = `<span class="mono" style="font-size:13px">Not run. Correct answer: <b>${esc(ex.gold)}</b></span><span class="pill mock">estimate</span>`;
+  } else if (t >= n) {
+    ans.innerHTML = `<span class="mono" style="font-size:13px">Answer: <b>${esc(ex.answer ?? "none")}</b>${ex.error ? ` <span class="faint">error: ${esc(ex.error)}</span>` : ""}</span>
+      <span class="pill ${M.mock ? "mock" : ex.passed ? "pass" : "fail"}">${M.mock ? "mock" : ex.passed ? "✓ correct" : "✕ wrong"}</span>`;
+  } else ans.innerHTML = `<span class="thinking"><i></i>working · call ${t} of ${n}</span><span class="faint mono" style="font-size:12px">${fmt(ex.expands)} expand calls in this run</span>`;
+}
+function renderRace(rebuild) {
+  $("#question").textContent = QS[state.task] || "";
+  const any = (EX[state.task] || {})[state.laneA] || {};
+  $("#goldline").textContent = "Correct answer: " + (any.gold ?? "n/a");
+  $("#qkind").textContent = isEst() ? "Expected · estimate" : M.mock ? "Mock run" : "Measured run";
+  const e = EST[state.task], note = $("#estnote");
+  note.hidden = !e;
+  if (e) note.textContent = "Estimate: kit tool output sizes at about 4 characters per token, assuming the server caches every unchanged prefix perfectly. A real model may take a different number of calls. " + e.notes.join(" ");
+  renderLane("laneA", rebuild); renderLane("laneB", rebuild);
+}
+listeners.push(renderRace);
+
+/* ---------- 3D stage ---------- */
+(function stage() {
+  const canvas = $("#gl"), labels = $("#labels"), host = $("#stage");
+  let renderer;
+  try { if (!window.THREE) throw 0; renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); }
+  catch (e) { host.insertAdjacentHTML("beforeend", `<div class="glfail">3D view unavailable in this browser (WebGL or three.js did not load). The replay and charts below show the same data.</div>`); return; }
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 2, 0.1, 400);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(6, 14, 10); scene.add(sun);
+  const root = new THREE.Group(); scene.add(root);
+  let L = P.length, LP = P;
+  const LX = i => (i - (L - 1) / 2) * 3.4, ZS = 1.55, H = 6, W = 1.05;
+  let towers = [], vaults = [], ticks = [], parts = [], laneLbls = [], tickLbls = [], vaultLbls = [], topLbls = [];
+  let maxT = 1, peak = 1, floor = null;
+
+  function colorOf(p) { return new THREE.Color(col(p)); }
+  function clear() {
+    root.clear(); towers = []; vaults = []; ticks = []; parts = [];
+    labels.innerHTML = ""; laneLbls = []; tickLbls = []; vaultLbls = []; topLbls = [];
+  }
+  function niceStep(v) { const e = Math.pow(10, Math.floor(Math.log10(v / 4))), f = v / 4 / e; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * e; }
+  function addLbl(cls, html) { const d = document.createElement("div"); d.className = "lbl " + cls; d.innerHTML = html; labels.appendChild(d); return d; }
+
+  function build() {
+    clear();
+    const ex = EX[state.task] || {};
+    LP = lanes(); L = LP.length;
+    maxT = maxTurn();
+    peak = Math.max(1, ...LP.map(p => Math.max(0, ...ex[p].turns.map(r => r.prompt))));
+    const depth = (maxT - 1) * ZS;
+    const line = css("--ink-3");
+    floor = new THREE.Mesh(new THREE.PlaneGeometry(L * 3.4 + 2, depth + 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(css("--panel-2")), transparent: true, opacity: 0.55 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.01, -depth / 2); root.add(floor);
+    const step = niceStep(peak);
+    for (let v = step; v <= peak * 1.001; v += step) {
+      const y = v / peak * H, g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-L * 1.7 - 0.6, y, -depth - 1.2), new THREE.Vector3(L * 1.7 + 0.6, y, -depth - 1.2)]);
+      const ln = new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(line), transparent: true, opacity: 0.35 })); root.add(ln);
+      tickLbls.push({ pos: new THREE.Vector3(-L * 1.7 - 0.7, y, -depth - 1.2), node: addLbl("tick", kfmt(v) + " tok") });
+    }
+    LP.forEach((p, i) => {
+      const c = colorOf(p), runs = ex[p] ? ex[p].turns : [];
+      const lane = { p, items: [], runs, x: LX(i) };
+      runs.forEach((r, k) => {
+        const z = -k * ZS, grp = new THREE.Group(); grp.position.set(LX(i), 0, z); root.add(grp);
+        const cached = cachedOK() ? Math.min(r.cached, r.prompt) : 0, unc = r.prompt - cached;
+        const hc = cached / peak * H, hu = unc / peak * H;
+        const mc = new THREE.Mesh(new THREE.BoxGeometry(W, 1, W), new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: 0.16, roughness: 0.6, depthWrite: false }));
+        const ec = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(W, 1, W)), new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.9 }));
+        const mu = new THREE.Mesh(new THREE.BoxGeometry(W, 1, W), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.35, roughness: 0.45 }));
+        grp.add(mc, ec, mu);
+        let ring = null;
+        const prev = runs[k - 1];
+        if (cachedOK() && prev && edits(p) && cached + 64 < prev.prompt) {
+          ring = new THREE.Mesh(new THREE.BoxGeometry(W + 0.34, 0.06, W + 0.34), new THREE.MeshBasicMaterial({ color: new THREE.Color(css("--bad")), transparent: true, opacity: 0.95 }));
+          grp.add(ring);
+        }
+        lane.items.push({ grp, mc, ec, mu, ring, hc, hu, cur: 0, target: 0, born: -1, r });
+      });
+      towers.push(lane);
+      laneLbls.push({ pos: new THREE.Vector3(LX(i), 0, 1.25), node: addLbl("lane", `${esc(label(p))}<small>${esc(role(p))}</small>`) });
+      topLbls.push({ lane, node: addLbl("", "") });
+      if (p.startsWith("relay")) {
+        const v = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: 0.1, depthWrite: false }));
+        const ve = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineDashedMaterial({ color: c, dashSize: 0.12, gapSize: 0.08 }));
+        ve.computeLineDistances();
+        const g = new THREE.Group(); g.add(v, ve); g.position.set(LX(i) + 1.45, 0, 0.6); g.scale.setScalar(0.001); root.add(g);
+        const stored = steps(ex[p] || { messages: [] }).map(s => s.tool && s.tool.raw_chars ? s.tool.raw_chars / 4 : 0);
+        vaults.push({ g, p, stored, cur: 0.001, target: 0.001 });
+        vaultLbls.push({ g, node: addLbl("vault", "") });
+      }
+    });
+    applyTurn(true);
+  }
+
+  function applyTurn(instant) {
+    const t = state.turn;
+    towers.forEach(lane => lane.items.forEach((it, k) => {
+      const on = k < t;
+      it.target = on ? 1 : 0;
+      if (on && it.born < 0) { it.born = performance.now(); if (!instant && k > 0) spawn(lane, k); }
+      if (!on) it.born = -1;
+      if (instant || reduce) it.cur = it.target;
+    }));
+    vaults.forEach(v => {
+      const tok = v.stored.slice(0, t).reduce((a, b) => a + b, 0);
+      v.tok = tok; v.target = tok > 0 ? Math.max(0.25, Math.cbrt(tok / peak) * 2.1) : 0.001;
+      if (instant || reduce) v.cur = v.target;
+    });
+  }
+
+  function spawn(lane, k) {
+    if (reduce) return;
+    const p = lane.p, ex = (EX[state.task] || {})[p]; if (!ex) return;
+    const st = steps(ex)[k - 1]; if (!st || !st.tool || !st.tool.raw_chars) return;
+    const vault = vaults.find(v => v.p === p);
+    const n = Math.min(26, 6 + Math.round(st.tool.raw_chars / 600));
+    const it = lane.items[k - 1], top = it ? it.hc + it.hu : 0;
+    for (let j = 0; j < n; j++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), new THREE.MeshBasicMaterial({ color: colorOf(p), transparent: true }));
+      const from = new THREE.Vector3(lane.x + (Math.random() - 0.5) * 0.6, top + 0.2, -(k - 1) * ZS + (Math.random() - 0.5) * 0.6);
+      let to, kind;
+      if (vault) { to = vault.g.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.5 + Math.random() * 0.4, (Math.random() - 0.5) * 0.4)); kind = "store"; }
+      else if (p === "truncate") { to = new THREE.Vector3(lane.x + (Math.random() - 0.5) * 2.4, -0.4, from.z + 1 + Math.random()); kind = "drop"; }
+      else continue;
+      m.position.copy(from); root.add(m);
+      parts.push({ m, from, to, kind, t0: performance.now() + j * 28, dur: 900 + Math.random() * 300 });
+    }
+  }
+
+  let az = -0.5, el = 0.5, drag = null, last = performance.now();
+  canvas.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, az, el }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener("pointermove", e => { if (!drag) return; az = drag.az - (e.clientX - drag.x) * 0.006; el = Math.max(0.12, Math.min(1.2, drag.el + (e.clientY - drag.y) * 0.004)); });
+  canvas.addEventListener("pointerup", () => drag = null);
+  canvas.addEventListener("pointercancel", () => drag = null);
+
+  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  new ResizeObserver(resize).observe(canvas); resize();
+
+  const v3 = new THREE.Vector3();
+  function place(node, pos) {
+    v3.copy(pos).project(cam);
+    const vis = v3.z < 1 && Math.abs(v3.x) < 1.15 && Math.abs(v3.y) < 1.15;
+    node.style.display = vis ? "" : "none";
+    if (vis) { node.style.left = ((v3.x + 1) / 2 * canvas.clientWidth) + "px"; node.style.top = ((1 - v3.y) / 2 * canvas.clientHeight) + "px"; }
+  }
+  const ease = x => 1 - Math.pow(1 - x, 3);
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!drag && !reduce) az += dt * 0.05 * Math.sin(now / 6000);
+    const depth = (maxT - 1) * ZS, R = Math.max(14, L * 3.6 + depth * 0.7);
+    const cx = 0, cy = H * 0.32, cz = -depth / 2;
+    cam.position.set(cx + R * Math.sin(az) * Math.cos(el), cy + R * Math.sin(el), cz + R * Math.cos(az) * Math.cos(el));
+    cam.lookAt(cx, cy, cz);
+    towers.forEach(lane => lane.items.forEach(it => {
+      it.cur += (it.target - it.cur) * Math.min(1, dt * 6);
+      const s = ease(Math.max(0, Math.min(1, it.cur)));
+      const hc = Math.max(0.001, it.hc * s), hu = Math.max(0.001, it.hu * s);
+      it.mc.scale.y = hc; it.mc.position.y = hc / 2; it.ec.scale.y = hc; it.ec.position.y = hc / 2;
+      it.mu.scale.y = hu; it.mu.position.y = hc + hu / 2;
+      it.grp.visible = it.cur > 0.01;
+      if (it.ring) { it.ring.position.y = hc; it.ring.material.opacity = it.born > 0 ? 0.55 + 0.45 * Math.abs(Math.sin((now - it.born) / 260)) * Math.exp(-(now - it.born) / 2600) + 0.3 : 0.85; }
+    }));
+    vaults.forEach(v => { v.cur += (v.target - v.cur) * Math.min(1, dt * 4); v.g.scale.setScalar(v.cur); v.g.position.y = v.cur / 2; v.g.rotation.y += dt * 0.25; });
+    parts = parts.filter(pt => {
+      const k = (now - pt.t0) / pt.dur;
+      if (k < 0) { pt.m.visible = false; return true; }
+      pt.m.visible = true;
+      if (k >= 1) { root.remove(pt.m); pt.m.geometry.dispose(); pt.m.material.dispose(); return false; }
+      const e = ease(k); pt.m.position.lerpVectors(pt.from, pt.to, e);
+      pt.m.position.y += Math.sin(k * Math.PI) * (pt.kind === "store" ? 1.6 : 0.4);
+      pt.m.material.opacity = pt.kind === "drop" ? 1 - k : 1;
+      return true;
+    });
+    renderer.render(scene, cam);
+    laneLbls.forEach(l => place(l.node, l.pos));
+    tickLbls.forEach(l => place(l.node, l.pos));
+    topLbls.forEach(({ lane, node }) => {
+      const k = Math.min(state.turn, lane.items.length) - 1, it = lane.items[k];
+      if (!it) { node.style.display = "none"; return; }
+      node.innerHTML = `${fmt(it.r.prompt)} tok${cachedOK() ? `<br><span class="faint">${fmt(it.r.cached / Math.max(1, it.r.prompt) * 100)}% cached</span>` : ""}`;
+      place(node, new THREE.Vector3(lane.x, (it.hc + it.hu) * ease(Math.min(1, it.cur)) + 0.35, -k * ZS));
+    });
+    vaultLbls.forEach(({ g, node }) => {
+      const v = vaults.find(x => x.g === g);
+      if (!v || v.tok <= 0) { node.style.display = "none"; return; }
+      node.innerHTML = `ref store<br>${kfmt(v.tok)} tok held`;
+      place(node, new THREE.Vector3(g.position.x, v.cur + 0.3, g.position.z));
+    });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  listeners.push(rebuild => rebuild ? build() : applyTurn(false));
+  function retheme() { build(); }
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", retheme);
+  new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  build();
+})();
+
+/* ---------- claims ---------- */
+const PB = M.pass_bars;
+$("#barsNote").textContent = `Bars were written into build_dashboard.py before the real run: ≥${PB.token_cut_x}x token cut, McNemar α = ${PB.accuracy_alpha}, cached share ≥${PB.cache_gap_pts} points over the control, lowest median TTFT from call ${PB.ttft_from_turn}.`;
+const statusText = { pass: "✓ bar met", fail: "✕ not met", mock: "mock data", missing: "not enough data" };
+$("#claims").innerHTML = D.claims.map(c => {
+  const vmax = Math.max(1e-9, ...c.values.map(v => v[1]));
+  const isShare = c.id === "accuracy" || c.id === "cache", isCost = c.id === "truncate";
+  const bars = c.values.map(([p, v]) => `<div><span>${esc(label(p))}</span><span class="track" title="${esc(label(p))}: ${isShare ? fmt(v * 100) + "%" : isCost ? money(v) : fmt(v)}"><i style="width:${(v / vmax * 100).toFixed(1)}%;background:${col(p)}"></i></span></div>`).join("");
+  return `<div class="claim">
+    <div><h3>${esc(c.title)}</h3><p class="faint" style="font-size:13px">Bar: ${esc(c.bar)}</p></div>
+    <div class="cmp"><p class="muted" style="font-size:13px">${esc(c.comparison)}</p><div class="measured">${esc(c.measured)}</div></div>
+    <div class="bars">${bars}</div>
+    <span class="pill ${c.status}">${statusText[c.status]}</span></div>`;
+}).join("") || `<p class="panel">No claims could be computed. Run all four policies.</p>`;
+
+/* ---------- bar charts ---------- */
+function hbars(svgId, rows, opt) {
+  const svg = $(svgId), W = 520, rowH = 34, padL = 112, padR = 92, top = 6, h = top + rows.length * rowH + 26;
+  svg.setAttribute("viewBox", `0 0 ${W} ${h}`); svg.innerHTML = "";
+  const max = opt.max ?? Math.max(1e-9, ...rows.map(r => r.hi ?? r.v)), x = v => padL + (v / max) * (W - padL - padR);
+  const ticks = opt.ticks || [0, max / 2, max];
+  ticks.forEach(t => { el("line", { x1: x(t), x2: x(t), y1: top, y2: h - 22, class: "gridl" }, svg); el("text", { x: x(t), y: h - 6, "text-anchor": "middle" }, svg).textContent = opt.tick(t); });
+  rows.forEach((r, i) => {
+    const y = top + i * rowH, cy = y + rowH / 2 - 2, c = col(r.p);
+    el("text", { x: padL - 10, y: cy + 4, "text-anchor": "end", class: "ttl" }, svg).textContent = label(r.p);
+    const g = el("g", {}, svg);
+    if (opt.kind === "ci") {
+      if (r.lo != null) { el("line", { x1: x(r.lo), x2: x(r.hi), y1: cy, y2: cy, stroke: c, "stroke-width": 2, "stroke-linecap": "round" }, g); [r.lo, r.hi].forEach(v => el("line", { x1: x(v), x2: x(v), y1: cy - 6, y2: cy + 6, stroke: c, "stroke-width": 2 }, g)); }
+      el("circle", { cx: x(r.v), cy, r: 6, fill: c, stroke: css("--panel"), "stroke-width": 2 }, g);
+    } else if (opt.kind === "stack") {
+      const xu = x(r.u), xc = x(r.u + r.c);
+      el("rect", { x: padL, y: cy - 8, width: Math.max(0, xu - padL), height: 16, fill: c, rx: 0, class: "bar", style: `animation-delay:${i * 90}ms` }, g);
+      el("rect", { x: xu + (r.u > 0 ? 2 : 0), y: cy - 8, width: Math.max(0, xc - xu - (r.u > 0 ? 2 : 0)), height: 16, fill: c, "fill-opacity": .28, stroke: c, "stroke-width": 1, class: "bar", style: `animation-delay:${i * 90 + 200}ms` }, g);
+    } else if (opt.kind === "range") {
+      if (r.hi != null) el("line", { x1: x(r.v), x2: x(r.hi), y1: cy, y2: cy, stroke: c, "stroke-width": 2, "stroke-dasharray": "3 3" }, g);
+      el("rect", { x: padL, y: cy - 8, width: Math.max(0, x(r.v) - padL), height: 16, fill: c, class: "bar", style: `animation-delay:${i * 90}ms` }, g);
+      if (r.hi != null) el("circle", { cx: x(r.hi), cy, r: 4.5, fill: css("--panel"), stroke: c, "stroke-width": 2 }, g);
+    } else {
+      el("rect", { x: padL, y: cy - 8, width: Math.max(0, x(r.v) - padL), height: 16, fill: c, class: "bar", style: `animation-delay:${i * 90}ms` }, g);
+    }
+    el("text", { x: x(r.hi ?? (opt.kind === "stack" ? r.u + r.c : r.v)) + 10, y: cy + 4 }, svg).textContent = opt.val(r);
+    const hit = el("rect", { x: 0, y, width: W, height: rowH, class: "hit" }, svg);
+    hover(hit, () => `<b>${esc(label(r.p))}</b><br>${opt.tipHtml(r)}`);
+  });
+}
+const fmtPct = v => fmt(v * 100) + "%";
+hbars("#cPass", P.map(p => ({ p, v: S[p].pass_rate, lo: S[p].pass_ci[0], hi: S[p].pass_ci[1] })), {
+  kind: "ci", max: 1, ticks: [0, .25, .5, .75, 1], tick: fmtPct, val: r => fmtPct(r.v),
+  tipHtml: r => `pass rate ${fmtPct(r.v)}<br>95% CI ${fmtPct(r.lo)} to ${fmtPct(r.hi)}<br>${S[r.p].passed} of ${S[r.p].runs} runs`
+});
+hbars("#cTokens", P.map(p => ({ p, u: S[p].uncached_tokens_per_task, c: S[p].cached_tokens_per_task })), {
+  kind: "stack", max: Math.max(...P.map(p => S[p].input_tokens_per_task)) || 1, tick: kfmt, val: r => kfmt(r.u + r.c),
+  tipHtml: r => `total ${fmt(r.u + r.c)} tokens / task<br>not cached ${fmt(r.u)}<br>cached ${fmt(r.c)} (${fmtPct(S[r.p].cached_share)})`
+});
+hbars("#cCost", P.map(p => ({ p, v: S[p].cost_per_1000_tasks })), {
+  kind: "bar", tick: v => money(v, 0), val: r => money(r.v),
+  tipHtml: r => `${money(r.v)} per 1,000 tasks<br>per 1,000 correct: ${money(S[r.p].cost_per_1000_correct)}<br>prices $/1M: in ${M.prices.in}, cached ${M.prices.cached}, out ${M.prices.out}`
+});
+hbars("#cTtft", P.map(p => ({ p, v: S[p].ttft_p50 ?? 0, hi: S[p].ttft_p95 })), {
+  kind: "range", tick: v => fmt(v, 2) + "s", val: r => fmt(r.v, 2) + "s / " + fmt(r.hi, 2) + "s",
+  tipHtml: r => `median ${fmt(r.v, 3)} s<br>p95 ${fmt(r.hi, 3)} s`
+});
+
+/* ---------- line charts (by call) ---------- */
+function lines(svgId, key, tick) {
+  const svg = $(svgId), W = 360, Hh = 230, pl = 46, pr = 14, pt = 10, pb = 28;
+  svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`); svg.innerHTML = "";
+  const all = P.flatMap(p => D.per_turn[p].map(r => r[key]).filter(v => v != null));
+  const turnsMax = Math.max(1, ...P.map(p => D.per_turn[p].length)), ymax = Math.max(1e-9, ...all);
+  const x = t => pl + (turnsMax === 1 ? 0 : (t - 1) / (turnsMax - 1)) * (W - pl - pr), y = v => pt + (1 - v / ymax) * (Hh - pt - pb);
+  [0, ymax / 2, ymax].forEach(v => { el("line", { x1: pl, x2: W - pr, y1: y(v), y2: y(v), class: "gridl" }, svg); el("text", { x: pl - 6, y: y(v) + 4, "text-anchor": "end" }, svg).textContent = tick(v); });
+  for (let t = 1; t <= turnsMax; t++) el("text", { x: x(t), y: Hh - 8, "text-anchor": "middle" }, svg).textContent = t;
+  P.forEach((p, i) => {
+    const pts = D.per_turn[p].filter(r => r[key] != null);
+    if (!pts.length) return;
+    const d = pts.map((r, j) => `${j ? "L" : "M"}${x(r.turn).toFixed(1)},${y(r[key]).toFixed(1)}`).join("");
+    const path = el("path", { d, class: "line draw", stroke: col(p) }, svg);
+    const len = path.getTotalLength ? path.getTotalLength() : 1000;
+    path.style.setProperty("--len", Math.ceil(len) + 1); path.style.animationDelay = (i * 160) + "ms";
+    const lastp = pts[pts.length - 1];
+    el("circle", { cx: x(lastp.turn), cy: y(lastp[key]), r: 4, fill: col(p), stroke: css("--panel"), "stroke-width": 2 }, svg);
+  });
+  const cross = el("line", { y1: pt, y2: Hh - pb, class: "axis", "stroke-dasharray": "2 3", opacity: 0 }, svg);
+  const hit = el("rect", { x: pl, y: pt, width: W - pl - pr, height: Hh - pt - pb, class: "hit" }, svg);
+  const pick = e => { const b = svg.getBoundingClientRect(), sx = (e.clientX - b.left) / b.width * W; return Math.max(1, Math.min(turnsMax, Math.round(1 + (sx - pl) / Math.max(1, W - pl - pr) * (turnsMax - 1)))); };
+  hit.addEventListener("pointermove", e => {
+    const t = pick(e); cross.setAttribute("x1", x(t)); cross.setAttribute("x2", x(t)); cross.setAttribute("opacity", 1);
+    showTip(`<b>Call ${t}</b><br>` + P.map(p => { const r = D.per_turn[p].find(r => r.turn === t); return `<span style="color:${col(p)}">●</span> ${esc(label(p))}: ${r && r[key] != null ? tick(r[key]) : "n/a"}${r ? ` <span style="opacity:.6">n=${r.calls}</span>` : ""}`; }).join("<br>"), e);
+  });
+  hit.addEventListener("pointerleave", () => { cross.setAttribute("opacity", 0); hideTip(); });
+}
+lines("#lPrompt", "prompt", kfmt);
+lines("#lUncached", "uncached", kfmt);
+lines("#lTtft", "ttft_p50", v => fmt(v, 2) + "s");
+
+/* ---------- table + paired ---------- */
+const cols = [["Pass rate", p => fmtPct(S[p].pass_rate)], ["95% CI", p => `${fmtPct(S[p].pass_ci[0])}–${fmtPct(S[p].pass_ci[1])}`],
+  ["Input tok / task", p => fmt(S[p].input_tokens_per_task)], ["Uncached / task", p => fmt(S[p].uncached_tokens_per_task)],
+  ["Cached share", p => fmtPct(S[p].cached_share)], ["TTFT p50", p => fmt(S[p].ttft_p50, 3) + "s"], ["TTFT p95", p => fmt(S[p].ttft_p95, 3) + "s"],
+  ["Expands / task", p => fmt(S[p].expands_per_task, 2)], ["Calls / task", p => fmt(S[p].turns_per_task, 1)],
+  ["Cost / 1k tasks", p => money(S[p].cost_per_1000_tasks)], ["Cost / 1k correct", p => money(S[p].cost_per_1000_correct)], ["Errors", p => S[p].errors]];
+$("#table").innerHTML = `<thead><tr><th>Policy</th>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody>` +
+  P.map(p => `<tr class="${p === OURS ? "ours" : ""}"><td><span style="display:inline-flex;gap:8px;align-items:center"><i class="dot" style="background:${col(p)}"></i>${esc(label(p))}</span></td>${cols.map(c => `<td>${c[1](p)}</td>`).join("")}</tr>`).join("") + "</tbody>";
+$("#paired").innerHTML = D.paired.map(t => `<div>${esc(label(OURS))} vs ${esc(label(t.vs))}: only ours passed <b>${t.only_ours}</b>, only ${esc(label(t.vs))} passed <b>${t.only_other}</b> of ${t.pairs} pairs · p = <b>${fmt(t.p, 3)}</b></div>`).join("");
+if (!M.cached_reported) $("#paired").insertAdjacentHTML("beforeend", `<div class="faint">The server reported no cached tokens. Compare time to first token instead.</div>`);
+
+/* ---------- business calculator ---------- */
+const vol = $("#vol"), disc = $("#disc");
+disc.value = Math.round(Math.max(0, Math.min(.95, 1 - M.prices.cached / Math.max(1e-9, M.prices.in))) * 20) * 5;
+const pr = p => S[p].prices || M.prices;
+const perTask = (p, d) => (S[p].uncached_tokens_per_task * pr(p).in + S[p].cached_tokens_per_task * pr(p).in * (1 - d) + S[p].output_tokens_per_task * pr(p).out) / 1e6;
+function calc() {
+  const d = (+disc.value || 0) / 100, n = Math.max(0, +vol.value || 0), cost = p => perTask(p, d) * n;
+  $("#discOut").textContent = `${Math.round(d * 100)}% off (cached $${fmt(M.prices.in * (1 - d), 3)} vs $${fmt(M.prices.in, 3)} per 1M)`;
+  const mx = Math.max(1e-9, ...P.map(cost));
+  $("#costrows").innerHTML = P.map(p => `<div><span>${esc(label(p))}</span><span class="track"><i style="width:${cost(p) / mx * 100}%;background:${col(p)}"></i></span><span class="num">${money(cost(p), 0)}/mo</span></div>`).join("");
+  if (BASE in S && OURS in S) {
+    const sv = cost(BASE) - cost(OURS);
+    $("#saved").textContent = money(sv, 0);
+    let tr = "";
+    if ("truncate" in S) { const r = cost("truncate") / Math.max(1e-9, cost(BASE)) - 1; tr = ` At this discount Truncate costs ${fmt(Math.abs(r) * 100)}% ${r >= 0 ? "more" : "less"} than ${label(BASE)}.`; }
+    $("#savedNote").textContent = `${label(OURS)} vs ${label(BASE)} at ${fmt(n)} tasks. Pass rates: ${fmtPct(S[OURS].pass_rate)} vs ${fmtPct(S[BASE].pass_rate)}.${tr}${M.mock ? " Mock data: not a real saving." : ""}`;
+  }
+}
+vol.addEventListener("input", calc); disc.addEventListener("input", calc); calc();
+
+/* ---------- submission coverage ---------- */
+const rub = [["Benchmark evaluation", 40, "A reliable advantage over a frontier-model baseline. Claims, paired tests, CIs and the results table. Needs the frontier row.", "#h-claims"],
+  ["Business value", 25, "Clear user and a reason to adopt: cost per 1,000 tasks and correct answers, plus the monthly calculator.", "#h-biz"],
+  ["Technical execution", 20, "Working implementation and real experiments: the per-call 3D view of cache hits and breaks, ref store and expand.", "#h-stage"],
+  ["Presentation", 10, "Six pitch beats, and the side-by-side replay as the live demo moment.", "#h-race"],
+  ["Documentation", 5, "Method, disclosure and limitations on this page and in the repo README.", "#h-method"]];
+$("#rubric").innerHTML = rub.map(([n, w, d, a]) => `<div class="rub"><span class="eyebrow">${n}</span><span class="w">${w}%</span><span class="wbar" style="width:${w / 40 * 100}%"></span><p>${d}</p><a href="${a}">Go to section</a></div>`).join("");
+const req = [["Project overview", "Your task, intended user, approach, and why the result matters"], ["Public open-source repo", "Setup instructions and the code used to run the evaluation"],
+  ["Before-and-after results", "Baseline model (frontier), evaluation dataset, metric, and method"], ["Demo video under 120 s", "The problem, the approach, and the measured result"],
+  ["Team at TERRA", "2 to 5 members, all registered and checked in, in person"], ["Fireworks used", "Required for every prize, including the NVIDIA DGX Spark award"]];
+let ticked = {}; try { ticked = JSON.parse(localStorage.getItem("cr-checks") || "{}"); } catch (e) {}
+$("#checks").innerHTML = req.map(([n, d], i) => `<label for="req${i}"><input type="checkbox" id="req${i}" ${ticked[i] ? "checked" : ""}><span><b>${n}</b><span class="muted">${d}</span></span></label>`).join("");
+$("#checks").addEventListener("change", e => { ticked[e.target.id.slice(3)] = e.target.checked; try { localStorage.setItem("cr-checks", JSON.stringify(ticked)); } catch (err) {} });
+
+/* ---------- method ---------- */
+$("#setup").innerHTML = [
+  `Model: ${esc(M.models.join(", "))}`, `${M.tasks} tasks × ${P.length} policies × ${M.repeats} repeat(s) = ${M.runs} runs, ${fmt(M.model_calls)} model calls`,
+  "Data: seeded SQLite shop, 200 customers, 300 products, 2,000 orders. Answers computed by SQL; strict checker.",
+  "Same tasks, same order, temperature 0, same concurrency for every policy. Fresh cache namespace per policy pass.",
+  `Prices ($ per 1M tokens): input ${M.prices.in}, cached input ${M.prices.cached}, output ${M.prices.out}`,
+  `Cached tokens reported by server: ${M.cached_reported ? "yes" : "no"}`
+].map(s => `<li>${s}</li>`).join("");
+$("#foot").textContent = `Built ${M.generated} from results/*.jsonl by build_dashboard.py. Every number is computed from logged runs.`;
+
+setTask(state.task);
+})();
+</script>

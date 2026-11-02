@@ -1,0 +1,958 @@
+[
+ {
+  "question": "Among Maya Kim, Maya Berg and Mia Kim, who has the most pending orders? Answer with their full name only.",
+  "answer": "Maya Kim",
+  "kind": "name",
+  "candidates": [
+   "Maya Kim",
+   "Maya Berg",
+   "Mia Kim"
+  ],
+  "id": "most_pending-0"
+ },
+ {
+  "question": "Among Mia Kowalski, Maya Moreau and Owen Berg, who has the most pending orders? Answer with their full name only.",
+  "answer": "Maya Moreau",
+  "kind": "name",
+  "candidates": [
+   "Mia Kowalski",
+   "Maya Moreau",
+   "Owen Berg"
+  ],
+  "id": "most_pending-1"
+ },
+ {
+  "question": "Among Lily Tanaka, Lena Kowalski and Finn Chen, who has the most pending orders? Answer with their full name only.",
+  "answer": "Lena Kowalski",
+  "kind": "name",
+  "candidates": [
+   "Lily Tanaka",
+   "Lena Kowalski",
+   "Finn Chen"
+  ],
+  "id": "most_pending-2"
+ },
+ {
+  "question": "Among Ethan Berg, Noah Berg and Ruby Nguyen, who has the most pending orders? Answer with their full name only.",
+  "answer": "Ruby Nguyen",
+  "kind": "name",
+  "candidates": [
+   "Ethan Berg",
+   "Noah Berg",
+   "Ruby Nguyen"
+  ],
+  "id": "most_pending-3"
+ },
+ {
+  "question": "Among Liam Patel, Maya Berg and Owen Moreau, who has the most pending orders? Answer with their full name only.",
+  "answer": "Owen Moreau",
+  "kind": "name",
+  "candidates": [
+   "Liam Patel",
+   "Maya Berg",
+   "Owen Moreau"
+  ],
+  "id": "most_pending-4"
+ },
+ {
+  "question": "Among Ryan Rossi, Omar Moreau and Owen Larsen, who has the most pending orders? Answer with their full name only.",
+  "answer": "Ryan Rossi",
+  "kind": "name",
+  "candidates": [
+   "Ryan Rossi",
+   "Omar Moreau",
+   "Owen Larsen"
+  ],
+  "id": "most_pending-5"
+ },
+ {
+  "question": "Among Mia Rossi, Elsa Nguyen and Elsa Moreau, who has the most pending orders? Answer with their full name only.",
+  "answer": "Elsa Moreau",
+  "kind": "name",
+  "candidates": [
+   "Mia Rossi",
+   "Elsa Nguyen",
+   "Elsa Moreau"
+  ],
+  "id": "most_pending-6"
+ },
+ {
+  "question": "Among Elsa Fischer, Ivy Kowalski and Jack Kim, who has the most pending orders? Answer with their full name only.",
+  "answer": "Elsa Fischer",
+  "kind": "name",
+  "candidates": [
+   "Elsa Fischer",
+   "Ivy Kowalski",
+   "Jack Kim"
+  ],
+  "id": "most_pending-7"
+ },
+ {
+  "question": "Among Omar Costa, Ava Tanaka and Zoe Silva, who has the most pending orders? Answer with their full name only.",
+  "answer": "Ava Tanaka",
+  "kind": "name",
+  "candidates": [
+   "Omar Costa",
+   "Ava Tanaka",
+   "Zoe Silva"
+  ],
+  "id": "most_pending-8"
+ },
+ {
+  "question": "Among Maya Garcia, Leo Berg and Lily Novak, who has the most pending orders? Answer with their full name only.",
+  "answer": "Maya Garcia",
+  "kind": "name",
+  "candidates": [
+   "Maya Garcia",
+   "Leo Berg",
+   "Lily Novak"
+  ],
+  "id": "most_pending-9"
+ },
+ {
+  "question": "Among Mia Rossi, Owen Rossi and Leo Nguyen, who has the most pending orders? Answer with their full name only.",
+  "answer": "Mia Rossi",
+  "kind": "name",
+  "candidates": [
+   "Mia Rossi",
+   "Owen Rossi",
+   "Leo Nguyen"
+  ],
+  "id": "most_pending-10"
+ },
+ {
+  "question": "Among Finn Chen, Liam Larsen and Ava Larsen, who has the most pending orders? Answer with their full name only.",
+  "answer": "Ava Larsen",
+  "kind": "name",
+  "candidates": [
+   "Finn Chen",
+   "Liam Larsen",
+   "Ava Larsen"
+  ],
+  "id": "most_pending-11"
+ },
+ {
+  "question": "Among Owen Garcia, Maya Fischer and Ruby Larsen, who has the most pending orders? Answer with their full name only.",
+  "answer": "Owen Garcia",
+  "kind": "name",
+  "candidates": [
+   "Owen Garcia",
+   "Maya Fischer",
+   "Ruby Larsen"
+  ],
+  "id": "most_pending-12"
+ },
+ {
+  "question": "Among Finn Larsen, Leo Kim and Ivy Sato, who has the most pending orders? Answer with their full name only.",
+  "answer": "Finn Larsen",
+  "kind": "name",
+  "candidates": [
+   "Finn Larsen",
+   "Leo Kim",
+   "Ivy Sato"
+  ],
+  "id": "most_pending-13"
+ },
+ {
+  "question": "Among Elsa Moreau, Nora Kowalski and Ivy Novak, who has the most pending orders? Answer with their full name only.",
+  "answer": "Elsa Moreau",
+  "kind": "name",
+  "candidates": [
+   "Elsa Moreau",
+   "Nora Kowalski",
+   "Ivy Novak"
+  ],
+  "id": "most_pending-14"
+ },
+ {
+  "question": "Among Elsa Silva, Ava Patel and Elsa Moreau, who has the most pending orders? Answer with their full name only.",
+  "answer": "Elsa Moreau",
+  "kind": "name",
+  "candidates": [
+   "Elsa Silva",
+   "Ava Patel",
+   "Elsa Moreau"
+  ],
+  "id": "most_pending-15"
+ },
+ {
+  "question": "Among Ethan Berg, Lily Chen and Lily Okafor, who has the most pending orders? Answer with their full name only.",
+  "answer": "Lily Chen",
+  "kind": "name",
+  "candidates": [
+   "Ethan Berg",
+   "Lily Chen",
+   "Lily Okafor"
+  ],
+  "id": "most_pending-16"
+ },
+ {
+  "question": "Among Ethan Kim, Owen Reyes and Lily Chen, who has the most pending orders? Answer with their full name only.",
+  "answer": "Lily Chen",
+  "kind": "name",
+  "candidates": [
+   "Ethan Kim",
+   "Owen Reyes",
+   "Lily Chen"
+  ],
+  "id": "most_pending-17"
+ },
+ {
+  "question": "Among Ethan Silva, Noah Chen and Lena Okafor, who has the most pending orders? Answer with their full name only.",
+  "answer": "Noah Chen",
+  "kind": "name",
+  "candidates": [
+   "Ethan Silva",
+   "Noah Chen",
+   "Lena Okafor"
+  ],
+  "id": "most_pending-18"
+ },
+ {
+  "question": "Among Omar Novak, Noah Okafor and Finn Larsen, who has the most pending orders? Answer with their full name only.",
+  "answer": "Finn Larsen",
+  "kind": "name",
+  "candidates": [
+   "Omar Novak",
+   "Noah Okafor",
+   "Finn Larsen"
+  ],
+  "id": "most_pending-19"
+ },
+ {
+  "question": "Among Ruby Patel, Elsa Kowalski and Noah Okafor, who has the most pending orders? Answer with their full name only.",
+  "answer": "Elsa Kowalski",
+  "kind": "name",
+  "candidates": [
+   "Ruby Patel",
+   "Elsa Kowalski",
+   "Noah Okafor"
+  ],
+  "id": "most_pending-20"
+ },
+ {
+  "question": "Among Finn Rossi, Mia Haddad and Elsa Sato, who has the most pending orders? Answer with their full name only.",
+  "answer": "Mia Haddad",
+  "kind": "name",
+  "candidates": [
+   "Finn Rossi",
+   "Mia Haddad",
+   "Elsa Sato"
+  ],
+  "id": "most_pending-21"
+ },
+ {
+  "question": "Among Liam Reyes, Omar Kim and Lily Berg, who has the most pending orders? Answer with their full name only.",
+  "answer": "Omar Kim",
+  "kind": "name",
+  "candidates": [
+   "Liam Reyes",
+   "Omar Kim",
+   "Lily Berg"
+  ],
+  "id": "most_pending-22"
+ },
+ {
+  "question": "Among Maya Nguyen, Omar Kim and Liam Moreau, who has the most pending orders? Answer with their full name only.",
+  "answer": "Omar Kim",
+  "kind": "name",
+  "candidates": [
+   "Maya Nguyen",
+   "Omar Kim",
+   "Liam Moreau"
+  ],
+  "id": "most_pending-23"
+ },
+ {
+  "question": "Among Noah Chen, Ava Tanaka and Owen Garcia, who has the most pending orders? Answer with their full name only.",
+  "answer": "Noah Chen",
+  "kind": "name",
+  "candidates": [
+   "Noah Chen",
+   "Ava Tanaka",
+   "Owen Garcia"
+  ],
+  "id": "most_pending-24"
+ },
+ {
+  "question": "Between Jack Haddad and Owen Costa, who spent more in total on delivered orders in March 2026? Answer with their full name only.",
+  "answer": "Owen Costa",
+  "kind": "name",
+  "candidates": [
+   "Jack Haddad",
+   "Owen Costa"
+  ],
+  "id": "spend_compare-0"
+ },
+ {
+  "question": "Between Mia Berg and Ava Kim, who spent more in total on delivered orders in June 2026? Answer with their full name only.",
+  "answer": "Ava Kim",
+  "kind": "name",
+  "candidates": [
+   "Mia Berg",
+   "Ava Kim"
+  ],
+  "id": "spend_compare-1"
+ },
+ {
+  "question": "Between Kai Kim and Liam Sato, who spent more in total on delivered orders in May 2026? Answer with their full name only.",
+  "answer": "Liam Sato",
+  "kind": "name",
+  "candidates": [
+   "Kai Kim",
+   "Liam Sato"
+  ],
+  "id": "spend_compare-2"
+ },
+ {
+  "question": "Between Mia Kowalski and Kai Sato, who spent more in total on delivered orders in January 2026? Answer with their full name only.",
+  "answer": "Mia Kowalski",
+  "kind": "name",
+  "candidates": [
+   "Mia Kowalski",
+   "Kai Sato"
+  ],
+  "id": "spend_compare-3"
+ },
+ {
+  "question": "Between Elsa Okafor and Noah Reyes, who spent more in total on delivered orders in January 2026? Answer with their full name only.",
+  "answer": "Elsa Okafor",
+  "kind": "name",
+  "candidates": [
+   "Elsa Okafor",
+   "Noah Reyes"
+  ],
+  "id": "spend_compare-4"
+ },
+ {
+  "question": "Between Liam Reyes and Ethan Ibrahim, who spent more in total on delivered orders in March 2026? Answer with their full name only.",
+  "answer": "Ethan Ibrahim",
+  "kind": "name",
+  "candidates": [
+   "Liam Reyes",
+   "Ethan Ibrahim"
+  ],
+  "id": "spend_compare-5"
+ },
+ {
+  "question": "Between Liam Moreau and Elsa Okafor, who spent more in total on delivered orders in January 2026? Answer with their full name only.",
+  "answer": "Liam Moreau",
+  "kind": "name",
+  "candidates": [
+   "Liam Moreau",
+   "Elsa Okafor"
+  ],
+  "id": "spend_compare-6"
+ },
+ {
+  "question": "Between Ruby Ibrahim and Ava Fischer, who spent more in total on delivered orders in February 2026? Answer with their full name only.",
+  "answer": "Ava Fischer",
+  "kind": "name",
+  "candidates": [
+   "Ruby Ibrahim",
+   "Ava Fischer"
+  ],
+  "id": "spend_compare-7"
+ },
+ {
+  "question": "Between Liam Kowalski and Ruby Silva, who spent more in total on delivered orders in April 2026? Answer with their full name only.",
+  "answer": "Liam Kowalski",
+  "kind": "name",
+  "candidates": [
+   "Liam Kowalski",
+   "Ruby Silva"
+  ],
+  "id": "spend_compare-8"
+ },
+ {
+  "question": "Between Lily Berg and Elsa Patel, who spent more in total on delivered orders in May 2026? Answer with their full name only.",
+  "answer": "Lily Berg",
+  "kind": "name",
+  "candidates": [
+   "Lily Berg",
+   "Elsa Patel"
+  ],
+  "id": "spend_compare-9"
+ },
+ {
+  "question": "Between Elsa Moreau and Noah Patel, who spent more in total on delivered orders in May 2026? Answer with their full name only.",
+  "answer": "Elsa Moreau",
+  "kind": "name",
+  "candidates": [
+   "Elsa Moreau",
+   "Noah Patel"
+  ],
+  "id": "spend_compare-10"
+ },
+ {
+  "question": "Between Zoe Kowalski and Elsa Garcia, who spent more in total on delivered orders in April 2026? Answer with their full name only.",
+  "answer": "Zoe Kowalski",
+  "kind": "name",
+  "candidates": [
+   "Zoe Kowalski",
+   "Elsa Garcia"
+  ],
+  "id": "spend_compare-11"
+ },
+ {
+  "question": "Between Lily Ibrahim and Nora Reyes, who spent more in total on delivered orders in January 2026? Answer with their full name only.",
+  "answer": "Lily Ibrahim",
+  "kind": "name",
+  "candidates": [
+   "Lily Ibrahim",
+   "Nora Reyes"
+  ],
+  "id": "spend_compare-12"
+ },
+ {
+  "question": "Between Liam Rossi and Ivy Nguyen, who spent more in total on delivered orders in May 2026? Answer with their full name only.",
+  "answer": "Liam Rossi",
+  "kind": "name",
+  "candidates": [
+   "Liam Rossi",
+   "Ivy Nguyen"
+  ],
+  "id": "spend_compare-13"
+ },
+ {
+  "question": "Between Noah Okafor and Leo Moreau, who spent more in total on delivered orders in March 2026? Answer with their full name only.",
+  "answer": "Leo Moreau",
+  "kind": "name",
+  "candidates": [
+   "Noah Okafor",
+   "Leo Moreau"
+  ],
+  "id": "spend_compare-14"
+ },
+ {
+  "question": "Between Owen Costa and Ryan Reyes, who spent more in total on delivered orders in April 2026? Answer with their full name only.",
+  "answer": "Owen Costa",
+  "kind": "name",
+  "candidates": [
+   "Owen Costa",
+   "Ryan Reyes"
+  ],
+  "id": "spend_compare-15"
+ },
+ {
+  "question": "Between Noah Reyes and Finn Larsen, who spent more in total on delivered orders in January 2026? Answer with their full name only.",
+  "answer": "Finn Larsen",
+  "kind": "name",
+  "candidates": [
+   "Noah Reyes",
+   "Finn Larsen"
+  ],
+  "id": "spend_compare-16"
+ },
+ {
+  "question": "Between Ava Tanaka and Elsa Fischer, who spent more in total on delivered orders in January 2026? Answer with their full name only.",
+  "answer": "Elsa Fischer",
+  "kind": "name",
+  "candidates": [
+   "Ava Tanaka",
+   "Elsa Fischer"
+  ],
+  "id": "spend_compare-17"
+ },
+ {
+  "question": "Between Liam Larsen and Ethan Garcia, who spent more in total on delivered orders in June 2026? Answer with their full name only.",
+  "answer": "Ethan Garcia",
+  "kind": "name",
+  "candidates": [
+   "Liam Larsen",
+   "Ethan Garcia"
+  ],
+  "id": "spend_compare-18"
+ },
+ {
+  "question": "Between Leo Sato and Ivy Kowalski, who spent more in total on delivered orders in March 2026? Answer with their full name only.",
+  "answer": "Ivy Kowalski",
+  "kind": "name",
+  "candidates": [
+   "Leo Sato",
+   "Ivy Kowalski"
+  ],
+  "id": "spend_compare-19"
+ },
+ {
+  "question": "Between Kai Fischer and Ruby Larsen, who spent more in total on delivered orders in June 2026? Answer with their full name only.",
+  "answer": "Ruby Larsen",
+  "kind": "name",
+  "candidates": [
+   "Kai Fischer",
+   "Ruby Larsen"
+  ],
+  "id": "spend_compare-20"
+ },
+ {
+  "question": "Between Noah Chen and Maya Patel, who spent more in total on delivered orders in May 2026? Answer with their full name only.",
+  "answer": "Maya Patel",
+  "kind": "name",
+  "candidates": [
+   "Noah Chen",
+   "Maya Patel"
+  ],
+  "id": "spend_compare-21"
+ },
+ {
+  "question": "Between Ruby Fischer and Liam Okafor, who spent more in total on delivered orders in May 2026? Answer with their full name only.",
+  "answer": "Ruby Fischer",
+  "kind": "name",
+  "candidates": [
+   "Ruby Fischer",
+   "Liam Okafor"
+  ],
+  "id": "spend_compare-22"
+ },
+ {
+  "question": "Between Jack Kowalski and Elsa Patel, who spent more in total on delivered orders in April 2026? Answer with their full name only.",
+  "answer": "Elsa Patel",
+  "kind": "name",
+  "candidates": [
+   "Jack Kowalski",
+   "Elsa Patel"
+  ],
+  "id": "spend_compare-23"
+ },
+ {
+  "question": "Between Leo Silva and Lena Rossi, who spent more in total on delivered orders in January 2026? Answer with their full name only.",
+  "answer": "Leo Silva",
+  "kind": "name",
+  "candidates": [
+   "Leo Silva",
+   "Lena Rossi"
+  ],
+  "id": "spend_compare-24"
+ },
+ {
+  "question": "Look at Owen Berg's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "56",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-0"
+ },
+ {
+  "question": "Look at Ivy Nguyen's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "1",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-1"
+ },
+ {
+  "question": "Look at Zoe Silva's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "50",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-2"
+ },
+ {
+  "question": "Look at Ruby Berg's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "27",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-3"
+ },
+ {
+  "question": "Look at Kai Fischer's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "26",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-4"
+ },
+ {
+  "question": "Look at Leo Kim's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "18",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-5"
+ },
+ {
+  "question": "Look at Elsa Silva's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "7",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-6"
+ },
+ {
+  "question": "Look at Lena Moreau's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "29",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-7"
+ },
+ {
+  "question": "Look at Leo Haddad's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "54",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-8"
+ },
+ {
+  "question": "Look at Ava Okafor's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "58",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-9"
+ },
+ {
+  "question": "Look at Ryan Rossi's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "4",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-10"
+ },
+ {
+  "question": "Look at Ryan Haddad's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "39",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-11"
+ },
+ {
+  "question": "Look at Leo Silva's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "49",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-12"
+ },
+ {
+  "question": "Look at Ryan Reyes's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "57",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-13"
+ },
+ {
+  "question": "Look at Lena Larsen's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "37",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-14"
+ },
+ {
+  "question": "Look at Zoe Novak's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "49",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-15"
+ },
+ {
+  "question": "Look at Ethan Tanaka's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "54",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-16"
+ },
+ {
+  "question": "Look at Zoe Berg's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "55",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-17"
+ },
+ {
+  "question": "Look at Ava Sato's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "27",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-18"
+ },
+ {
+  "question": "Look at Noah Okafor's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "46",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-19"
+ },
+ {
+  "question": "Look at Elsa Garcia's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "30",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-20"
+ },
+ {
+  "question": "Look at Finn Rossi's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "57",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-21"
+ },
+ {
+  "question": "Look at Finn Larsen's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "20",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-22"
+ },
+ {
+  "question": "Look at Lena Berg's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "57",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-23"
+ },
+ {
+  "question": "Look at Ivy Kowalski's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.",
+  "answer": "32",
+  "kind": "number",
+  "candidates": [],
+  "id": "cheaper_in_category-24"
+ },
+ {
+  "question": "Of the customers in Seattle whose first name starts with 'F', which one placed the most orders in June 2026? Answer with their email address only.",
+  "answer": "finn.larsen84@example.com",
+  "kind": "email",
+  "candidates": [
+   "finn.larsen84@example.com",
+   "finn.kim119@example.com"
+  ],
+  "id": "busiest_in_city-0"
+ },
+ {
+  "question": "Of the customers in Seattle whose first name starts with 'I', which one placed the most orders in January 2026? Answer with their email address only.",
+  "answer": "ivy.larsen22@example.com",
+  "kind": "email",
+  "candidates": [
+   "ivy.larsen22@example.com",
+   "ivy.patel125@example.com"
+  ],
+  "id": "busiest_in_city-1"
+ },
+ {
+  "question": "Of the customers in Boston whose first name starts with 'J', which one placed the most orders in April 2026? Answer with their email address only.",
+  "answer": "jack.kowalski68@example.com",
+  "kind": "email",
+  "candidates": [
+   "jack.garcia16@example.com",
+   "jack.kowalski68@example.com"
+  ],
+  "id": "busiest_in_city-2"
+ },
+ {
+  "question": "Of the customers in Seattle whose first name starts with 'E', which one placed the most orders in May 2026? Answer with their email address only.",
+  "answer": "elsa.sato32@example.com",
+  "kind": "email",
+  "candidates": [
+   "ethan.nguyen26@example.com",
+   "elsa.sato32@example.com",
+   "ethan.berg154@example.com"
+  ],
+  "id": "busiest_in_city-3"
+ },
+ {
+  "question": "Of the customers in Portland whose first name starts with 'M', which one placed the most orders in February 2026? Answer with their email address only.",
+  "answer": "maya.reyes4@example.com",
+  "kind": "email",
+  "candidates": [
+   "maya.reyes4@example.com",
+   "mia.kowalski49@example.com"
+  ],
+  "id": "busiest_in_city-4"
+ },
+ {
+  "question": "Of the customers in Portland whose first name starts with 'J', which one placed the most orders in February 2026? Answer with their email address only.",
+  "answer": "jack.chen173@example.com",
+  "kind": "email",
+  "candidates": [
+   "jack.reyes101@example.com",
+   "jack.chen173@example.com"
+  ],
+  "id": "busiest_in_city-5"
+ },
+ {
+  "question": "Of the customers in Phoenix whose first name starts with 'N', which one placed the most orders in January 2026? Answer with their email address only.",
+  "answer": "noah.okafor122@example.com",
+  "kind": "email",
+  "candidates": [
+   "noah.larsen2@example.com",
+   "noah.reyes41@example.com",
+   "noah.okafor122@example.com"
+  ],
+  "id": "busiest_in_city-6"
+ },
+ {
+  "question": "Of the customers in Austin whose first name starts with 'I', which one placed the most orders in April 2026? Answer with their email address only.",
+  "answer": "ivy.silva130@example.com",
+  "kind": "email",
+  "candidates": [
+   "ivy.costa64@example.com",
+   "ivy.silva130@example.com"
+  ],
+  "id": "busiest_in_city-7"
+ },
+ {
+  "question": "Of the customers in Miami whose first name starts with 'N', which one placed the most orders in April 2026? Answer with their email address only.",
+  "answer": "nora.garcia105@example.com",
+  "kind": "email",
+  "candidates": [
+   "noah.rossi38@example.com",
+   "noah.patel43@example.com",
+   "nora.garcia105@example.com"
+  ],
+  "id": "busiest_in_city-8"
+ },
+ {
+  "question": "Of the customers in Seattle whose first name starts with 'K', which one placed the most orders in June 2026? Answer with their email address only.",
+  "answer": "kai.tanaka82@example.com",
+  "kind": "email",
+  "candidates": [
+   "kai.tanaka82@example.com",
+   "kai.kim126@example.com"
+  ],
+  "id": "busiest_in_city-9"
+ },
+ {
+  "question": "Of the customers in Boston whose first name starts with 'Z', which one placed the most orders in February 2026? Answer with their email address only.",
+  "answer": "zoe.nguyen156@example.com",
+  "kind": "email",
+  "candidates": [
+   "zoe.nguyen156@example.com",
+   "zoe.kim159@example.com"
+  ],
+  "id": "busiest_in_city-10"
+ },
+ {
+  "question": "Of the customers in Seattle whose first name starts with 'K', which one placed the most orders in February 2026? Answer with their email address only.",
+  "answer": "kai.tanaka82@example.com",
+  "kind": "email",
+  "candidates": [
+   "kai.tanaka82@example.com",
+   "kai.kim126@example.com"
+  ],
+  "id": "busiest_in_city-11"
+ },
+ {
+  "question": "Of the customers in Austin whose first name starts with 'I', which one placed the most orders in May 2026? Answer with their email address only.",
+  "answer": "ivy.silva130@example.com",
+  "kind": "email",
+  "candidates": [
+   "ivy.costa64@example.com",
+   "ivy.silva130@example.com"
+  ],
+  "id": "busiest_in_city-12"
+ },
+ {
+  "question": "Of the customers in Seattle whose first name starts with 'F', which one placed the most orders in March 2026? Answer with their email address only.",
+  "answer": "finn.larsen84@example.com",
+  "kind": "email",
+  "candidates": [
+   "finn.larsen84@example.com",
+   "finn.kim119@example.com"
+  ],
+  "id": "busiest_in_city-13"
+ },
+ {
+  "question": "Of the customers in Boston whose first name starts with 'J', which one placed the most orders in March 2026? Answer with their email address only.",
+  "answer": "jack.kowalski68@example.com",
+  "kind": "email",
+  "candidates": [
+   "jack.garcia16@example.com",
+   "jack.kowalski68@example.com"
+  ],
+  "id": "busiest_in_city-14"
+ },
+ {
+  "question": "Of the customers in Miami whose first name starts with 'K', which one placed the most orders in March 2026? Answer with their email address only.",
+  "answer": "kai.larsen153@example.com",
+  "kind": "email",
+  "candidates": [
+   "kai.sato121@example.com",
+   "kai.larsen153@example.com"
+  ],
+  "id": "busiest_in_city-15"
+ },
+ {
+  "question": "Of the customers in Seattle whose first name starts with 'M', which one placed the most orders in March 2026? Answer with their email address only.",
+  "answer": "mia.haddad55@example.com",
+  "kind": "email",
+  "candidates": [
+   "mia.haddad55@example.com",
+   "maya.nguyen195@example.com"
+  ],
+  "id": "busiest_in_city-16"
+ },
+ {
+  "question": "Of the customers in Austin whose first name starts with 'J', which one placed the most orders in February 2026? Answer with their email address only.",
+  "answer": "jack.ibrahim114@example.com",
+  "kind": "email",
+  "candidates": [
+   "jack.haddad80@example.com",
+   "jack.ibrahim114@example.com"
+  ],
+  "id": "busiest_in_city-17"
+ },
+ {
+  "question": "Of the customers in Seattle whose first name starts with 'R', which one placed the most orders in May 2026? Answer with their email address only.",
+  "answer": "ryan.garcia85@example.com",
+  "kind": "email",
+  "candidates": [
+   "ryan.kowalski63@example.com",
+   "ryan.garcia85@example.com"
+  ],
+  "id": "busiest_in_city-18"
+ },
+ {
+  "question": "Of the customers in Austin whose first name starts with 'R', which one placed the most orders in January 2026? Answer with their email address only.",
+  "answer": "ryan.haddad134@example.com",
+  "kind": "email",
+  "candidates": [
+   "ruby.nguyen97@example.com",
+   "ryan.haddad134@example.com",
+   "ryan.reyes190@example.com"
+  ],
+  "id": "busiest_in_city-19"
+ },
+ {
+  "question": "Of the customers in Boston whose first name starts with 'Z', which one placed the most orders in January 2026? Answer with their email address only.",
+  "answer": "zoe.kim159@example.com",
+  "kind": "email",
+  "candidates": [
+   "zoe.nguyen156@example.com",
+   "zoe.kim159@example.com"
+  ],
+  "id": "busiest_in_city-20"
+ },
+ {
+  "question": "Of the customers in Miami whose first name starts with 'J', which one placed the most orders in February 2026? Answer with their email address only.",
+  "answer": "jack.moreau170@example.com",
+  "kind": "email",
+  "candidates": [
+   "jack.moreau170@example.com",
+   "jack.berg180@example.com",
+   "jack.kim184@example.com"
+  ],
+  "id": "busiest_in_city-21"
+ },
+ {
+  "question": "Of the customers in Miami whose first name starts with 'N', which one placed the most orders in March 2026? Answer with their email address only.",
+  "answer": "noah.rossi38@example.com",
+  "kind": "email",
+  "candidates": [
+   "noah.rossi38@example.com",
+   "noah.patel43@example.com",
+   "nora.garcia105@example.com"
+  ],
+  "id": "busiest_in_city-22"
+ },
+ {
+  "question": "Of the customers in Portland whose first name starts with 'E', which one placed the most orders in May 2026? Answer with their email address only.",
+  "answer": "ethan.haddad13@example.com",
+  "kind": "email",
+  "candidates": [
+   "ethan.haddad13@example.com",
+   "elsa.garcia21@example.com"
+  ],
+  "id": "busiest_in_city-23"
+ },
+ {
+  "question": "Of the customers in Portland whose first name starts with 'J', which one placed the most orders in April 2026? Answer with their email address only.",
+  "answer": "jack.reyes101@example.com",
+  "kind": "email",
+  "candidates": [
+   "jack.reyes101@example.com",
+   "jack.chen173@example.com"
+  ],
+  "id": "busiest_in_city-24"
+ }
+]
