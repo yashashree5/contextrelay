@@ -4,6 +4,8 @@
 
 **Demo video (1:59, with voice-over):** [docs/ContextRelay_demo.mp4](docs/ContextRelay_demo.mp4) · [raw download](https://github.com/Sbnikitha/ContextRelay/raw/submission/contextrelay-kit/docs/ContextRelay_demo.mp4)
 
+**UI walkthrough (2:03, the live app: Architecture replay, all 10 metrics on Evaluation, Chat, Live):** [docs/ContextRelay_UI_walkthrough.mp4](docs/ContextRelay_UI_walkthrough.mp4)
+
 **Cut the tokens you actually pay for.** Tool-calling agents resend their whole history every turn, and tool outputs are big JSON. The obvious fix is truncating old outputs, but that edits earlier turns, so the provider's prompt cache stops matching and part of the savings disappears. ContextRelay stores each raw tool output outside the prompt, appends only a short summary plus a reference, and never edits history. The agent calls `expand(ref_id)` to pull exact rows back. The prompt stays small and the cache stays warm.
 
 **User:** teams running tool-calling agents on hosted models, who pay per input token and wait on time to first token.
