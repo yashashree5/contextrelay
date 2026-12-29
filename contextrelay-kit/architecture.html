@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ContextRelay Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: what is new, then the two harnesses side by side (baseline | ContextRelay + fork-join) replaying one real
+   recorded run, then the call-by-call timeline, per-tool accounting and the contamination view. */
+:root {
+  color-scheme: dark;
+  --bg: #06110C; --panel: #171717; --panel-2: #212121; --rule: #2e2e2e;
+  --ink: #EDEBE6; --ink-2: #B9BBB5; --ink-3: #868B86;
+  --crimson: #A31C1B; --crimson-ink: #D9423F;
+  --s-full: #4A8FE0; --s-ours: #D9423F; --fork: #9C8CF0;
+  --cached: #2FBF86; --fresh: #F0A04B; --raw: #F0A04B; --sum: #D9423F; --join: #9C8CF0; --base: #5d6478;
+  --good: #4CC07A; --bad: #FF5FA2; --warn: #E0A53A;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f-body); }
+h1, h2, h3 { font-family: var(--f-display); margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+.eyebrow { font: 600 11px/1.2 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.mono, .num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--crimson-ink); outline-offset: 2px; }
+.btn { border: 1px solid var(--rule); background: var(--panel-2); border-radius: 10px; padding: 8px 14px; cursor: pointer; font-weight: 600; font-size: 14px; color: var(--ink); }
+.btn:hover { border-color: var(--ink-3); }
+.btn.primary { background: var(--crimson); border-color: transparent; color: #FFF5F2; }
+select { background: var(--panel-2); border: 1px solid var(--rule); border-radius: 8px; padding: 7px 9px; color: var(--ink); }
+.top { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; padding: 16px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); max-width: 1520px; margin: 0 auto; }
+.brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mark { width: 28px; height: 28px; border-radius: 8px; background: conic-gradient(from 200deg, var(--crimson), #E8635E, var(--crimson)); position: relative; }
+.mark::after { content: ""; position: absolute; inset: 7px; border-radius: 4px; background: var(--bg); }
+.brand b { font: 800 20px var(--f-display); }
+.pagetabs { display: flex; gap: 4px; padding: 3px; margin-left: 6px; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; }
+.pagetabs a { padding: 5px 11px; border-radius: 7px; color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: 13px; }
+.pagetabs a.on { background: var(--panel-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule); }
+.chip { font: 500 12px/1 var(--f-mono); padding: 7px 10px; border: 1px solid var(--rule); border-radius: 999px; color: var(--ink-2); }
+.chip b { color: var(--ink); }
+main { max-width: 1520px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 20px; }
+h1 { font-size: clamp(28px, 3.6vw, 40px); font-weight: 800; }
+.lede { color: var(--ink-2); max-width: 82ch; margin: 8px 0 0; }
+.box { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 16px; min-width: 0; }
+.box h3 { font-size: 17px; margin-bottom: 10px; }
+
+.novel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.novel div { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 14px; position: relative; overflow: hidden; }
+.novel div.ours { border-color: color-mix(in srgb, var(--crimson) 70%, var(--rule)); background: linear-gradient(160deg, color-mix(in srgb, var(--crimson) 16%, var(--panel)), var(--panel) 60%); }
+.novel .tag { display: inline-block; font: 700 10px/1 var(--f-mono); letter-spacing: .1em; padding: 4px 7px; border-radius: 999px; border: 1px solid currentColor; margin-bottom: 8px; }
+.novel .tag.new { color: var(--crimson-ink); } .novel .tag.known { color: var(--ink-3); }
+.novel b { display: block; font: 700 16px var(--f-display); margin-bottom: 4px; }
+.novel p { margin: 0; font-size: 13px; color: var(--ink-2); }
+
+.ctrl { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 10px 14px; background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; }
+.ctrl .q { flex: 1 1 360px; font-size: 13px; color: var(--ink-2); min-width: 0; }
+.ctrl .q b { color: var(--ink); }
+.ctrl .clock { font: 600 13px var(--f-mono); color: var(--ink); min-width: 80px; text-align: right; }
+.scrub { flex: 1 1 100%; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.scrub i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--s-full), var(--crimson-ink)); }
+
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.lane { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.lane.ours { box-shadow: 0 0 0 1px color-mix(in srgb, var(--crimson) 70%, transparent); }
+.lh { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+.lh h2 { font-size: 19px; display: flex; align-items: center; gap: 8px; }
+.lh h2 i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.lh .s { font: 11.5px var(--f-mono); color: var(--ink-3); }
+.lane .cap { padding: 9px 14px; font-size: 13.5px; background: var(--panel-2); border-top: 1px solid var(--rule); min-height: 42px; }
+.lane .cap b { color: var(--crimson-ink); }
+svg.ar { width: 100%; height: auto; display: block; overflow: visible; }
+.ar .e { fill: none; stroke: var(--rule); stroke-width: 2; transition: stroke .3s, stroke-width .3s; }
+.ar .e.hot { stroke-width: 3.2; }
+.ar .e.dash { stroke-dasharray: 5 5; }
+.ar .el { font: 9.5px var(--f-mono); fill: var(--ink-3); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+.ar .n rect { fill: var(--panel-2); stroke: var(--rule); stroke-width: 1.5; transition: stroke .25s, fill .25s; }
+.ar .n .t { font: 700 12.5px var(--f-display); fill: var(--ink); }
+.ar .n .s { font: 10px var(--f-mono); fill: var(--ink-3); }
+.ar .n .v { font: 600 10.5px var(--f-mono); fill: var(--ink-2); }
+.ar .n.on rect { stroke: var(--crimson-ink); stroke-width: 2.6; fill: color-mix(in srgb, var(--crimson) 18%, var(--panel-2)); }
+.ar .n.think rect { animation: think 1s ease-in-out infinite; }
+@keyframes think { 50% { stroke: var(--crimson-ink); stroke-width: 3; } }
+.ar .n.ours rect { stroke: color-mix(in srgb, var(--crimson-ink) 65%, var(--rule)); }
+.ar .n.br rect { stroke: color-mix(in srgb, var(--fork) 55%, var(--rule)); }
+.ar .n.br.on rect { stroke: var(--fork); fill: color-mix(in srgb, var(--fork) 18%, var(--panel-2)); }
+.ar .n.br.ok rect { stroke: var(--good); }
+.ar .fw { fill: none; stroke: var(--crimson-ink); stroke-width: 1.6; stroke-dasharray: 3 4; opacity: .9; }
+.ar .fwl { font: 700 9.5px var(--f-mono); fill: var(--crimson-ink); letter-spacing: .06em; }
+.ar circle.p { pointer-events: none; }
+
+.usage { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--rule); align-items: start; }
+.ctxbar { height: 26px; border-radius: 6px; background: var(--panel-2); display: flex; overflow: hidden; border: 1px solid var(--rule); }
+.ctxbar i { display: block; height: 100%; transition: width .6s cubic-bezier(.2,.8,.2,1); position: relative; }
+.ctxbar i + i { border-left: 1px solid var(--bg); }
+.ctxkey { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 11px var(--f-mono); color: var(--ink-3); margin-top: 6px; }
+.ctxkey span { display: inline-flex; align-items: center; gap: 5px; } .ctxkey em { width: 10px; height: 10px; border-radius: 2px; display: inline-block; font-style: normal; }
+.cline { font: 12px var(--f-mono); color: var(--ink-2); margin-top: 6px; }
+.meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.meter { background: var(--panel-2); border-radius: 8px; padding: 6px 9px; }
+.meter .eyebrow { font-size: 9.5px; letter-spacing: .06em; display: block; }
+.meter .num { font-size: 17px; font-weight: 600; }
+.meter.alert .num { color: var(--bad); } .meter.safe .num { color: var(--good); }
+.num.bump { animation: bump .7s cubic-bezier(.2,.8,.2,1); display: inline-block; }
+@keyframes bump { 0% { color: var(--crimson-ink); transform: scale(1.12); } 100% { transform: none; } }
+
+.tl { width: 100%; border-collapse: collapse; font: 12.5px var(--f-mono); font-variant-numeric: tabular-nums; }
+.tl th { font: 600 10.5px var(--f-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule); }
+.tl td { padding: 7px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; color: var(--ink-2); }
+.tl td.r { text-align: right; color: var(--ink); white-space: nowrap; }
+.tl tr.call td:first-child { color: var(--ink); font-weight: 600; white-space: nowrap; }
+.tl tr.br td:first-child { color: var(--fork); padding-left: 20px; white-space: nowrap; }
+.tl tr.live td { background: color-mix(in srgb, var(--crimson) 10%, transparent); }
+.tl tr.pending { opacity: .32; }
+.mini { display: flex; height: 8px; width: 120px; border-radius: 4px; overflow: hidden; background: var(--panel-2); margin-top: 4px; }
+.mini i { display: block; height: 100%; }
+.tc { display: block; } .tc b { color: var(--ink); font-weight: 600; } .tc .x { color: var(--ink-3); }
+.tw { overflow-x: auto; }
+table.pt { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+table.pt th { font: 600 10.5px var(--f-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+table.pt th:first-child, table.pt td:first-child { text-align: left; }
+table.pt td { padding: 9px 10px; border-bottom: 1px solid var(--rule); text-align: right; font-family: var(--f-mono); color: var(--ink); }
+table.pt td:first-child { font-family: var(--f-body); font-weight: 600; }
+table.pt td.good { color: var(--good); }
+table.pt tr.tot td { font-weight: 700; border-top: 2px solid var(--rule); }
+.contam { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.cbig { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cbig div { border-radius: 12px; padding: 12px 14px; background: var(--panel-2); }
+.cbig b { display: block; font: 800 30px/1 var(--f-display); font-variant-numeric: tabular-nums; }
+.cbig span { font-size: 12.5px; color: var(--ink-2); }
+.cbig .bad b { color: var(--bad); } .cbig .good b { color: var(--good); }
+.harms { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.harms li { padding: 10px 12px; border-radius: 10px; background: var(--panel-2); font-size: 13.5px; color: var(--ink-2); }
+.harms li b { color: var(--ink); }
+.notes { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; color: var(--ink-2); margin: 0; padding-left: 18px; }
+.notes b { color: var(--ink); }
+@media (max-width: 1100px) { .duo, .contam { grid-template-columns: 1fr; } .novel { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .novel, .cbig { grid-template-columns: 1fr; } .usage { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"></span><span><b>ContextRelay</b><span class="crsub" style="display:block;font:600 10.5px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;margin-top:2px"><span style="color:#F0A04B">Context Minimization</span> <span style="color:#868B86">·</span> <span style="color:#D9423F">Contamination Shield</span> <span style="color:#868B86">·</span> <span style="color:#9C8CF0">Context Branching</span></span></span>
+    <nav class="pagetabs" aria-label="Pages"><a href="/">Live</a><a href="/chat">Chat</a><a class="on" href="/architecture" aria-current="page">Architecture</a><a href="/eval">Evaluation</a></nav></div>
+  <span class="chip">Replay of a <b>real recorded run</b> on <b id="mdl"></b></span>
+</header>
+
+<main>
+  <div>
+    <div class="eyebrow">Architecture · baseline vs ContextRelay</div>
+    <h1>Same model, same tools. Only the harness changes.</h1>
+    <p class="lede">Both sides run the same open model on Fireworks with the same four shop tools and the same question. The baseline pastes every raw tool result into one ever-growing conversation. ContextRelay keeps a small, append-only trunk, stores raw data outside the prompt, and sends independent lookups to short-lived branches that start from the cached trunk and return one line each.</p>
+  </div>
+
+  <section aria-labelledby="hNew" style="display:flex;flex-direction:column;gap:10px">
+    <h2 id="hNew" style="font-size:20px">What is new here</h2>
+    <div class="novel">
+      <div class="ours"><span class="tag new">OURS</span><b>Append-only, cache-aware context</b><p>Tool results enter the trunk once, as a short summary with a pointer, and are never edited. The prompt keeps matching the provider's prefix cache, so earlier turns stay cheap and fast.</p></div>
+      <div class="ours"><span class="tag new">OURS</span><b>Fork-join branches from the cached trunk</b><p>Independent sub-questions run in parallel branches whose prompt starts with the trunk's exact prompt: a cache hit. One branch warms the cache first, then the rest fan out.</p></div>
+      <div class="ours"><span class="tag new">OURS</span><b>Contamination firewall</b><p>Raw JSON, free-text fields and anything injected into them never reach the trunk. They stay in the ref store or in a branch that is thrown away. The trunk only sees summaries and one-line answers.</p></div>
+      <div><span class="tag known">BUILDS ON</span><b>Lossless pointers, measured honestly</b><p><span class="mono">expand(ref)</span> pulls exact rows back, so nothing is lost. Related ideas: MemGPT paging, context editing, SGLang's fork primitive. Our contribution is applying them to agent tool context and measuring the cache economics with controls.</p></div>
+    </div>
+  </section>
+
+  <div class="ctrl" role="group" aria-label="Replay controls">
+    <button class="btn primary" id="play" type="button">▶ Play</button>
+    <button class="btn" id="step" type="button">Next step</button>
+    <button class="btn" id="restart" type="button">⟲ Restart</button>
+    <label for="speed" class="mono" style="font-size:12px;color:var(--ink-3)">Speed <select id="speed"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option></select></label>
+    <span class="q" id="question"></span>
+    <span class="clock" id="clock">0.0 s</span>
+    <div class="scrub"><i id="scrub"></i></div>
+  </div>
+
+  <div class="duo">
+    <section class="lane" id="L" aria-label="Baseline harness"></section>
+    <section class="lane ours" id="R" aria-label="ContextRelay harness"></section>
+  </div>
+
+  <section class="box" aria-labelledby="hTl">
+    <h3 id="hTl">Every model call and every tool call</h3>
+    <div class="duo" style="gap:16px"><div class="tw" id="tlL"></div><div class="tw" id="tlR"></div></div>
+  </section>
+
+  <section class="box" aria-labelledby="hTools">
+    <h3 id="hTools">Per tool: how much raw data came back, and how much entered the main context</h3>
+    <div class="tw" id="tools"></div>
+  </section>
+
+  <section class="box" aria-labelledby="hCont">
+    <h3 id="hCont">Context contamination</h3>
+    <div class="contam">
+      <div>
+        <ul class="harms">
+          <li><b>What it is:</b> raw tool output piling up in the main conversation, where the model must re-read it on every later call.</li>
+          <li><b>Harm 1, attention:</b> the facts that matter get buried under thousands of tokens of descriptions, addresses and notes.</li>
+          <li><b>Harm 2, injection:</b> any instruction hidden in a tool result (a product description, a customer note) rides along in every later prompt.</li>
+          <li><b>Harm 3, cost and latency:</b> every raw token is paid for again on each call, and the uncached part slows the first token.</li>
+          <li><b>How ContextRelay blocks it:</b> the summarizer keeps only key fields (ids, names, dates, statuses, totals) and drops free text; raw rows go to the ref store; fork-join branches read the bulky data and are discarded after returning one line.</li>
+        </ul>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="cbig" id="cbig"></div>
+        <p class="lede" style="margin:0;font-size:13px">Measured in this run. "Raw tool tokens in the main context" counts tokens of unfiltered tool output inside the trunk prompt on the last call.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="box" aria-labelledby="hHonest">
+    <h3 id="hHonest">What this run shows, honestly</h3>
+    <ul class="notes" id="honest"></ul>
+    <p class="lede" style="font-size:13px">One run is an example. The Evaluation tab has the benchmark over all 100 held-out test tasks.</p>
+  </section>
+</main>
+
+<script>
+(function () {
+"use strict";
+const TRACE = {"question":"For each of these customers: Liam Kowalski, Lena Berg, Lily Tanaka, Liam Rossi and Liam Costa, what is their total spend on delivered orders? Then tell me who spent the most and how much.","model":"accounts/fireworks/models/glm-5p3","recorded":"2026-11-02","left_policy":"full","right_policy":"fork_join","left":[{"lane":"left","kind":"call_start","t":0.06002729997271672,"turn":1,"prompt_chars":464},{"lane":"left","kind":"first_token","t":0.9033035999746062,"turn":1,"ttft":0.8432533000013791},{"lane":"left","kind":"call_end","t":1.415895099984482,"turn":1,"prompt_tokens":534,"cached_tokens":437,"completion_tokens":128,"ttft":0.8432533000013791,"latency":1.3557972999988124,"cost":0.00039914999999999997},{"lane":"left","kind":"tool_call","t":1.4159121999982744,"turn":1,"name":"find_customers","args":"{\"name\": \"Liam Kowalski\"}"},{"lane":"left","kind":"tool_result","t":1.4165520999813452,"turn":1,"name":"find_customers","raw_chars":335,"chars":335,"ref":null,"appended_summary":false,"summary_chars":null,"content":"[{\"id\":57,\"name\":\"Liam Kowalski\",\"email\":\"liam.kowalski57@example.com\",\"city\":\"Boston\",\"address\":\"1101 Maple St, Boston\",\"joined\":\"2025-02-15\",\"notes\":\"Customer prefers contact by email. Leave packages at the side door if nobody answers. Loyalty member since signup; eligible for seasonal promotions and free returns within 30 days.\"}]"},{"lane":"left","kind":"tool_call","t":1.416561999998521,"turn":1,"name":"find_customers","args":"{\"name\": \"Lena Berg\"}"},{"lane":"left","kind":"tool_result","t":1.416695699968841,"turn":1,"name":"find_customers","raw_chars":329,"chars":329,"ref":null,"appended_summary":false,"summary_chars":null,"content":"[{\"id\":124,\"name\":\"Lena Berg\",\"email\":\"lena.berg124@example.com\",\"city\":\"Boston\",\"address\":\"7431 Maple St, Boston\",\"joined\":\"2025-08-14\",\"notes\":\"Customer prefers contact by email. Leave packages at the side door if nobody answers. Loyalty member since signup; eligible for seasonal promotions and free returns within 30 days.\"}]"},{"lane":"left","kind":"tool_call","t":1.4167024999624118,"turn":1,"name":"find_customers","args":"{\"name\": \"Lily Tanaka\"}"},{"lane":"left","kind":"tool_result","t":1.4167951999697834,"turn":1,"name":"find_customers","raw_chars":333,"chars":333,"ref":null,"appended_summary":false,"summary_chars":null,"content":"[{\"id\":163,\"name\":\"Lily Tanaka\",\"email\":\"lily.tanaka163@example.com\",\"city\":\"Boston\",\"address\":\"6238 Maple St, Boston\",\"joined\":\"2025-05-27\",\"notes\":\"Customer prefers contact by email. Leave packages at the side door if nobody answers. Loyalty member since signup; eligible for seasonal promotions and free returns within 30 days.\"}]"},{"lane":"left","kind":"tool_call","t":1.4168005000101402,"turn":1,"name":"find_customers","args":"{\"name\": \"Liam Rossi\"}"},{"lane":"left","kind":"tool_result","t":1.4168818999896757,"turn":1,"name":"find_customers","raw_chars":329,"chars":329,"ref":null,"appended_summary":false,"summary_chars":null,"content":"[{\"id\":191,\"name\":\"Liam Rossi\",\"email\":\"liam.rossi191@example.com\",\"city\":\"Boston\",\"address\":\"9848 Elm St, Boston\",\"joined\":\"2025-04-03\",\"notes\":\"Customer prefers contact by email. Leave packages at the side door if nobody answers. Loyalty member since signup; eligible for seasonal promotions and free returns within 30 days.\"}]"},{"lane":"left","kind":"tool_call","t":1.4168865999672562,"turn":1,"name":"find_customers","args":"{\"name\": \"Liam Costa\"}"},{"lane":"left","kind":"tool_result","t":1.4169706999673508,"turn":1,"name":"find_customers","raw_chars":330,"chars":330,"ref":null,"appended_summary":false,"summary_chars":null,"content":"[{\"id\":198,\"name\":\"Liam Costa\",\"email\":\"liam.costa198@example.com\",\"city\":\"Boston\",\"address\":\"525 Cedar St, Boston\",\"joined\":\"2025-09-16\",\"notes\":\"Customer prefers contact by email. Leave packages at the side door if nobody answers. Loyalty member since signup; eligible for seasonal promotions and free returns within 30 days.\"}]"},{"lane":"left","kind":"call_start","t":1.4170381999574602,"turn":2,"prompt_chars":3480},{"lane":"left","kind":"first_token","t":1.900609300006181,"turn":2,"ttft":0.48356590000912547},{"lane":"left","kind":"call_end","t":2.5705511000123806,"turn":2,"prompt_tokens":1042,"cached_tokens":533,"completion_tokens":111,"ttft":0.48356590000912547,"latency":1.1534380000084639,"cost":0.00079785},{"lane":"left","kind":"tool_call","t":2.570566200010944,"turn":2,"name":"list_orders","args":"{\"customer_id\": 57, \"status\": \"delivered\"}"},{"lane":"left","kind":"tool_result","t":2.572592300013639,"turn":2,"name":"list_orders","raw_chars":6371,"chars":6371,"ref":null,"appended_summary":false,"summary_chars":null,"content":"[{\"id\":575,\"customer_id\":57,\"date\":\"2026-06-28\",\"status\":\"delivered\",\"total\":1875.84,\"shipping_address\":\"1101 Maple St, Boston\",\"note\":\"Gift wrap not requested. Standard shipping selected at checkout.\",\"items\":[{\"product_id\":199,\"name\":\"Classic Candle\",\"category\":\"home\",\"qty\":1,\"unit_price\":228.01,\"description\":\"The Classic candle is built for everyday home use, with durable materials, a one-year warranty, and free shipping on orders over $50.\"},{\"product_id\":143,\"name\":\"Compact Monitor Stand\",\"category\":\"office\",\"qty\":3,\"unit_price\":101.75,\"description\":\"The Compact monitor stand is built for"},{"lane":"left","kind":"tool_call","t":2.5726017999695614,"turn":2,"name":"list_orders","args":"{\"customer_id\": 124, \"status\": \"delivered\"}"},{"lane":"left","kind":"tool_result","t":2.5730272000073455,"turn":2,"name":"list_orders","raw_chars":1676,"chars":1676,"ref":null,"appended_summary":false,"summary_chars":null,"content":"[{\"id\":1599,\"customer_id\":124,\"date\":\"2026-06-13\",\"status\":\"delivered\",\"total\":375.07,\"shipping_address\":\"7431 Maple St, Boston\",\"note\":\"Gift wrap not requested. Standard shipping selected at checkout.\",\"items\":[{\"product_id\":75,\"name\":\"Prime Headlamp\",\"category\":\"outdoor\",\"qty\":1,\"unit_price\":375.07,\"description\":\"The Prime headlamp is built for everyday outdoor use, with durable materials, a one-year warranty, and free shipping on orders over $50.\"}]},{\"id\":1495,\"customer_id\":124,\"date\":\"2026-05-01\",\"status\":\"delivered\",\"total\":1302.65,\"shipping_address\":\"7431 Maple St, Boston\",\"note\":\"Gift "},{"lane":"left","kind":"tool_call","t":2.5730378999724053,"turn":2,"name":"list_orders","args":"{\"customer_id\": 163, \"status\": \"delivered\"}"},{"lane":"left","kind":"tool_result","t":2.5738896999973804,"turn":2,"name":"list_orders","raw_chars":5223,"chars":5223,"ref":null,"appended_summary":false,"summary_chars":null,"content":"[{\"id\":638,\"customer_id\":163,\"date\":\"2026-06-19\",\"status\":\"delivered\",\"total\":731.73,\"shipping_address\":\"6238 Maple St, Boston\",\"note\":\"Gift wrap not requested. Standard shipping selected at checkout.\",\"items\":[{\"product_id\":245,\"name\":\"Pro Yoga Mat\",\"category\":\"fitness\",\"qty\":3,\"unit_price\":172.48,\"description\":\"The Pro yoga mat is built for everyday fitness use, with durable materials, a one-year warranty, and free shipping on orders over $50.\"},{\"product_id\":156,\"name\":\"Eco Office Chair\",\"category\":\"office\",\"qty\":3,\"unit_price\":71.43,\"description\":\"The Eco office chair is built for everyday"},{"lane":"left","kind":"tool_call","t":2.57389969995711,"turn":2,"name":"list_orders","args":"{\"customer_id\": 191, \"status\": \"delivered\"}"},{"lane":"left","kind":"tool_result","t":2.5751159999636,"turn":2,"name":"list_orders","raw_chars":7613,"chars":7613,"ref":null,"appended_summary":false,"summary_chars":null,"content":"[{\"id\":1945,\"customer_id\":191,\"date\":\"2026-06-14\",\"status\":\"delivered\",\"total\":1262.01,\"shipping_address\":\"9848 Elm St, Boston\",\"note\":\"Gift wrap not requested. Standard shipping selected at checkout.\",\"items\":[{\"product_id\":250,\"name\":\"Prime Yoga Mat\",\"category\":\"fitness\",\"qty\":2,\"unit_price\":174.04,\"description\":\"The Prime yoga mat is built for everyday fitness use, with durable materials, a one-year warranty, and free shipping on orders over $50.\"},{\"product_id\":166,\"name\":\"Compact Keyboard\",\"category\":\"office\",\"qty\":1,\"unit_price\":326.31,\"description\":\"The Compact keyboard is built for eve"},{"lane":"left","kind":"tool_call","t":2.5751259999815375,"turn":2,"name":"list_orders","args":"{\"customer_id\": 198, \"status\": \"delivered\"}"},{"lane":"left","kind":"tool_result","t":2.575729499978479,"turn":2,"name":"list_orders","raw_chars":3564,"chars":3564,"ref":null,"appended_summary":false,"summary_chars":null,"content":"[{\"id\":420,\"customer_id\":198,\"date\":\"2026-06-12\",\"status\":\"delivered\",\"total\":699.1,\"shipping_address\":\"525 Cedar St, Boston\",\"note\":\"Gift wrap not requested. Standard shipping selected at checkout.\",\"items\":[{\"product_id\":162,\"name\":\"Pro Keyboard\",\"category\":\"office\",\"qty\":1,\"unit_price\":88.64,\"description\":\"The Pro keyboard is built for everyday office use, with durable materials, a one-year warranty, and free shipping on orders over $50.\"},{\"product_id\":27,\"name\":\"Urban Knife Set\",\"category\":\"kitchen\",\"qty\":3,\"unit_price\":70.83,\"description\":\"The Urban knife set is built for everyday kitche"},{"lane":"left","kind":"call_start","t":2.575867199979257,"turn":3,"prompt_chars":31291},{"lane":"left","kind":"first_token","t":9.517917099990882,"turn":3,"ttft":6.942044599971268},{"lane":"left","kind":"call_end","t":11.014791099994909,"turn":3,"prompt_tokens":7235,"cached_tokens":1024,"completion_tokens":1074,"ttft":6.942044599971268,"latency":8.438779199961573,"cost":0.0070173000000000015},{"lane":"left","kind":"tool_call","t":11.014806899998803,"turn":3,"name":"submit_answer","args":"{\"answer\": \"Liam Rossi spent the most on delivered orders: $10,009.40. (Totals: Liam Kowalski $5,538.52; Lena Berg $1,677.72; Lily Tanaka $7,294.54; Liam Rossi $10,009.40; Liam Costa $3,520.64.)\"}"},{"lane":"left","kind":"answer","t":11.014818799973,"answer":"Liam Rossi spent the most on delivered orders: $10,009.40. (Totals: Liam Kowalski $5,538.52; Lena Berg $1,677.72; Lily Tanaka $7,294.54; Liam Rossi $10,009.40; Liam Costa $3,520.64.)","gold":null,"passed":null,"expands":0,"calls":3,"wall":10.954821000050288,"forks":0,"branches":0},{"lane":"left","kind":"done"}],"right":[{"lane":"right","kind":"call_start","t":0.06016789999557659,"turn":1,"prompt_chars":745},{"lane":"right","kind":"first_token","t":0.8765923999599181,"turn":1,"ttft":0.816415200009942},{"lane":"right","kind":"call_end","t":1.4713495000032708,"turn":1,"prompt_tokens":799,"cached_tokens":481,"completion_tokens":133,"ttft":0.816415200009942,"latency":1.411124199978076,"cost":0.00062235},{"lane":"right","kind":"tool_call","t":1.471367099962663,"turn":1,"name":"find_customers","args":"{\"name\": \"Liam Kowalski\"}"},{"lane":"right","kind":"tool_result","t":1.4716461999923922,"turn":1,"name":"find_customers","raw_chars":335,"chars":119,"ref":"ref_1","appended_summary":true,"summary_chars":119,"content":"[ContextRelay ref_1] 1 row(s). [{\"id\":57,\"name\":\"Liam Kowalski\",\"email\":\"liam.kowalski57@example.com\",\"city\":\"Boston\"}]"},{"lane":"right","kind":"tool_call","t":1.4716530999867246,"turn":1,"name":"find_customers","args":"{\"name\": \"Lena Berg\"}"},{"lane":"right","kind":"tool_result","t":1.4717685999930836,"turn":1,"name":"find_customers","raw_chars":329,"chars":113,"ref":"ref_2","appended_summary":true,"summary_chars":113,"content":"[ContextRelay ref_2] 1 row(s). [{\"id\":124,\"name\":\"Lena Berg\",\"email\":\"lena.berg124@example.com\",\"city\":\"Boston\"}]"},{"lane":"right","kind":"tool_call","t":1.47177439997904,"turn":1,"name":"find_customers","args":"{\"name\": \"Lily Tanaka\"}"},{"lane":"right","kind":"tool_result","t":1.4718758999952115,"turn":1,"name":"find_customers","raw_chars":333,"chars":117,"ref":"ref_3","appended_summary":true,"summary_chars":117,"content":"[ContextRelay ref_3] 1 row(s). [{\"id\":163,\"name\":\"Lily Tanaka\",\"email\":\"lily.tanaka163@example.com\",\"city\":\"Boston\"}]"},{"lane":"right","kind":"tool_call","t":1.471881499979645,"turn":1,"name":"find_customers","args":"{\"name\": \"Liam Rossi\"}"},{"lane":"right","kind":"tool_result","t":1.4719777999562211,"turn":1,"name":"find_customers","raw_chars":329,"chars":115,"ref":"ref_4","appended_summary":true,"summary_chars":115,"content":"[ContextRelay ref_4] 1 row(s). [{\"id\":191,\"name\":\"Liam Rossi\",\"email\":\"liam.rossi191@example.com\",\"city\":\"Boston\"}]"},{"lane":"right","kind":"tool_call","t":1.4719823999912478,"turn":1,"name":"find_customers","args":"{\"name\": \"Liam Costa\"}"},{"lane":"right","kind":"tool_result","t":1.47206840000581,"turn":1,"name":"find_customers","raw_chars":330,"chars":115,"ref":"ref_5","appended_summary":true,"summary_chars":115,"content":"[ContextRelay ref_5] 1 row(s). [{\"id\":198,\"name\":\"Liam Costa\",\"email\":\"liam.costa198@example.com\",\"city\":\"Boston\"}]"},{"lane":"right","kind":"call_start","t":1.4721239999635145,"turn":2,"prompt_chars":2641},{"lane":"right","kind":"first_token","t":2.1315259999828413,"turn":2,"ttft":0.6593969999812543},{"lane":"right","kind":"call_end","t":3.552744899992831,"turn":2,"prompt_tokens":1098,"cached_tokens":512,"completion_tokens":205,"ttft":0.6593969999812543,"latency":2.080548900004942,"cost":0.0009423},{"lane":"right","kind":"tool_call","t":3.552759399986826,"turn":2,"name":"fork","args":"{\"questions\": [\"What is the total spend (sum of line item totals) on delivered orders for customer id 57 (Liam Kowalski)? Use status filter delivered.\", \"What is the total spend (sum of line item totals) on delivered orders for customer id 124 (Lena Berg)? Use status filter delivered.\", \"What is the total spend (sum of line item totals) on delivered orders for customer id 163 (Lily Tanaka)? Use status filter delivered.\", \"What is the total spend (sum of line item totals) on delivered orders for customer id 191 (Liam Rossi)? Use status filter delivered.\", \"What is the total spend (sum of line item totals) on delivered orders for customer id 198 (Liam Costa)? Use status filter delivered.\"]}"},{"lane":"right","kind":"fork","t":3.5527697000070475,"turn":2,"questions":["What is the total spend (sum of line item totals) on delivered orders for customer id 57 (Liam Kowalski)? Use status filter delivered.","What is the total spend (sum of line item totals) on delivered orders for customer id 124 (Lena Berg)? Use status filter delivered.","What is the total spend (sum of line item totals) on delivered orders for customer id 163 (Lily Tanaka)? Use status filter delivered.","What is the total spend (sum of line item totals) on delivered orders for customer id 191 (Liam Rossi)? Use status filter delivered.","What is the total spend (sum of line item totals) on delivered orders for customer id 198 (Liam Costa)? Use status filter delivered."],"mode":"warm"},{"lane":"right","kind":"branch_start","t":3.553264499991201,"turn":2,"branch":1,"question":"What is the total spend (sum of line item totals) on delivered orders for customer id 57 (Liam Kowalski)? Use status filter delivered."},{"lane":"right","kind":"branch_first_token","t":4.201644999964628,"turn":2,"branch":1,"ttft":0.6483312000054866},{"lane":"right","kind":"branch_start","t":4.202181299973745,"turn":2,"branch":2,"question":"What is the total spend (sum of line item totals) on delivered orders for customer id 124 (Lena Berg)? Use status filter delivered."},{"lane":"right","kind":"branch_start","t":4.204155199986417,"turn":2,"branch":3,"question":"What is the total spend (sum of line item totals) on delivered orders for customer id 163 (Lily Tanaka)? Use status filter delivered."},{"lane":"right","kind":"branch_start","t":4.206084800011013,"turn":2,"branch":4,"question":"What is the total spend (sum of line item totals) on delivered orders for customer id 191 (Liam Rossi)? Use status filter delivered."},{"lane":"right","kind":"branch_start","t":4.207857600005809,"turn":2,"branch":5,"question":"What is the total spend (sum of line item totals) on delivered orders for customer id 198 (Liam Costa)? Use status filter delivered."},{"lane":"right","kind":"branch_call_end","t":4.352542700013146,"turn":2,"branch":1,"prompt_tokens":1176,"cached_tokens":1096,"completion_tokens":51,"ttft":0.6483312000054866,"latency":0.7991762000019662,"cost":0.0006111000000000001},{"lane":"right","kind":"branch_tool","t":4.353859999973793,"turn":2,"branch":1,"name":"list_orders","args":"{\"customer_id\": 57, \"status\": \"delivered\"}","raw_chars":6371,"chars":1162},{"lane":"right","kind":"branch_first_token","t":4.803136900009122,"turn":2,"branch":4,"ttft":0.597013299993705},{"lane":"right","kind":"branch_first_token","t":4.806578199961223,"turn":2,"branch":5,"ttft":0.5986881999997422},{"lane":"right","kind":"branch_first_token","t":4.939715699991211,"turn":2,"branch":3,"ttft":0.7355267999810167},{"lane":"right","kind":"branch_call_end","t":4.9400601999950595,"turn":2,"branch":4,"prompt_tokens":1174,"cached_tokens":1024,"completion_tokens":51,"ttft":0.597013299993705,"latency":0.7338725000154227,"cost":0.0006416999999999999},{"lane":"right","kind":"branch_call_end","t":4.940794299996924,"turn":2,"branch":5,"prompt_tokens":1173,"cached_tokens":1024,"completion_tokens":49,"ttft":0.5986881999997422,"latency":0.7328591999830678,"cost":0.000639},{"lane":"right","kind":"branch_tool","t":4.941923499980476,"turn":2,"branch":4,"name":"list_orders","args":"{\"customer_id\": 191, \"status\": \"delivered\"}","raw_chars":7613,"chars":1430},{"lane":"right","kind":"branch_tool","t":4.945541299995966,"turn":2,"branch":5,"name":"list_orders","args":"{\"customer_id\": 198, \"status\": \"delivered\"}","raw_chars":3564,"chars":1148},{"lane":"right","kind":"branch_first_token","t":4.9752964999643154,"turn":2,"branch":2,"ttft":0.7730786000029184},{"lane":"right","kind":"branch_call_end","t":5.103489100001752,"turn":2,"branch":3,"prompt_tokens":1174,"cached_tokens":1024,"completion_tokens":49,"ttft":0.7355267999810167,"latency":0.8992341000121087,"cost":0.0006399},{"lane":"right","kind":"branch_tool","t":5.104762099974323,"turn":2,"branch":3,"name":"list_orders","args":"{\"customer_id\": 163, \"status\": \"delivered\"}","raw_chars":5223,"chars":1163},{"lane":"right","kind":"branch_call_end","t":5.115806599962525,"turn":2,"branch":2,"prompt_tokens":1173,"cached_tokens":1160,"completion_tokens":48,"ttft":0.7730786000029184,"latency":0.9135118999984115,"cost":0.0005769000000000001},{"lane":"right","kind":"branch_tool","t":5.1163936000084504,"turn":2,"branch":2,"name":"list_orders","args":"{\"customer_id\": 124, \"status\": \"delivered\"}","raw_chars":1676,"chars":682},{"lane":"right","kind":"branch_first_token","t":5.854419899987988,"turn":2,"branch":5,"ttft":0.9088319999864325},{"lane":"right","kind":"branch_first_token","t":5.899325900012627,"turn":2,"branch":2,"ttft":0.7828847999917343},{"lane":"right","kind":"branch_first_token","t":5.970479000010528,"turn":2,"branch":1,"ttft":1.6165686000022106},{"lane":"right","kind":"branch_first_token","t":6.019431699998677,"turn":2,"branch":3,"ttft":0.9146182999829762},{"lane":"right","kind":"branch_call_end","t":6.0920641999691725,"turn":2,"branch":2,"prompt_tokens":1424,"cached_tokens":1160,"completion_tokens":62,"ttft":0.7828847999917343,"latency":0.9755485999630764,"cost":0.0008154},{"lane":"right","kind":"branch_answer","t":6.0920897999894805,"turn":2,"branch":2,"question":"What is the total spend (sum of line item totals) on delivered orders for customer id 124 (Lena Berg)? Use status filter delivered.","answer":"Lena Berg (id 124) total delivered spend: 1677.72","calls":2},{"lane":"right","kind":"branch_call_end","t":6.281562199990731,"turn":2,"branch":1,"prompt_tokens":1600,"cached_tokens":1160,"completion_tokens":209,"ttft":1.6165686000022106,"latency":1.9275682999868877,"cost":0.0011060999999999998},{"lane":"right","kind":"branch_answer","t":6.281588599958923,"turn":2,"branch":1,"question":"What is the total spend (sum of line item totals) on delivered orders for customer id 57 (Liam Kowalski)? Use status filter delivered.","answer":"5538.52","calls":2},{"lane":"right","kind":"branch_call_end","t":6.314766599971335,"turn":2,"branch":3,"prompt_tokens":1598,"cached_tokens":1160,"completion_tokens":103,"ttft":0.9146182999829762,"latency":1.2098706999677233,"cost":0.0010089},{"lane":"right","kind":"branch_answer","t":6.314792699995451,"turn":2,"branch":3,"question":"What is the total spend (sum of line item totals) on delivered orders for customer id 163 (Lily Tanaka)? Use status filter delivered.","answer":"7294.54","calls":2},{"lane":"right","kind":"branch_call_end","t":6.544861699978355,"turn":2,"branch":5,"prompt_tokens":1569,"cached_tokens":1160,"completion_tokens":125,"ttft":0.9088319999864325,"latency":1.5991939000086859,"cost":0.0010026},{"lane":"right","kind":"branch_answer","t":6.544885199982673,"turn":2,"branch":5,"question":"What is the total spend (sum of line item totals) on delivered orders for customer id 198 (Liam Costa)? Use status filter delivered.","answer":"Liam Costa (id 198) total delivered spend: $3,520.64","calls":2},{"lane":"right","kind":"branch_first_token","t":7.009375099965837,"turn":2,"branch":4,"ttft":2.067402700020466},{"lane":"right","kind":"branch_call_end","t":7.847040499967989,"turn":2,"branch":4,"prompt_tokens":1697,"cached_tokens":1024,"completion_tokens":343,"ttft":2.067402700020466,"latency":2.904983800021,"cost":0.0013752},{"lane":"right","kind":"branch_answer","t":7.847065299982205,"turn":2,"branch":4,"question":"What is the total spend (sum of line item totals) on delivered orders for customer id 191 (Liam Rossi)? Use status filter delivered.","answer":"Liam Rossi (id 191) total delivered spend: $10,009.40","calls":2},{"lane":"right","kind":"join","t":7.847193699970376,"turn":2,"branches":5,"chars":936,"seconds":4.294411300041247,"content":"[{\"q\":\"What is the total spend (sum of line item totals) on delivered orders for customer id 57 (Liam Kowalski)? Use status filter delivered.\",\"answer\":\"5538.52\"},{\"q\":\"What is the total spend (sum of line item totals) on delivered orders for customer id 124 (Lena Berg)? Use status filter delivered.\",\"answer\":\"Lena Berg (id 124) total delivered spend: 1677.72\"},{\"q\":\"What is the total spend (sum of line item totals) on delivered orders for customer id 163 (Lily Tanaka)? Use status filter delivered.\",\"answer\":\"7294.54\"},{\"q\":\"What is the total spend (sum of line item totals) on delivered orders"},{"lane":"right","kind":"call_start","t":7.847303299990017,"turn":3,"prompt_chars":4635},{"lane":"right","kind":"first_token","t":8.971334800007753,"turn":3,"ttft":1.1240259000333026},{"lane":"right","kind":"call_end","t":10.504301199980546,"turn":3,"prompt_tokens":1533,"cached_tokens":1096,"completion_tokens":183,"ttft":1.1240259000333026,"latency":2.6569115000311285,"cost":0.0010512},{"lane":"right","kind":"tool_call","t":10.50431699998444,"turn":3,"name":"list_orders","args":"{\"customer_id\": 57, \"status\": \"delivered\"}"},{"lane":"right","kind":"tool_result","t":10.505842299957294,"turn":3,"name":"list_orders","raw_chars":6371,"chars":1152,"ref":"ref_6","appended_summary":true,"summary_chars":1152,"content":"[ContextRelay ref_6] 7 row(s). status: delivered 7. total: sum 5538.52, min 30.28, max 1875.84. [{\"id\":575,\"customer_id\":57,\"date\":\"2026-06-28\",\"status\":\"delivered\",\"total\":1875.84,\"items\":[{\"name\":\"Classic Candle\",\"category\":\"home\",\"qty\":1,\"unit_price\":228.01},{\"name\":\"Compact Monitor Stand\",\"category\":\"office\",\"qty\":3,\"unit_price\":101.75},{\"name\":\"Pro Headlamp\",\"category\":\"outdoor\",\"qty\":3,\"unit_price\":359.0},{\"name\":\"Summit Coffee Grinder\",\"category\":\"kitchen\",\"qty\":1,\"unit_price\":265.58}]},{\"id\":276,\"customer_id\":57,\"date\":\"2026-06-11\",\"status\":\"delivered\",\"total\":30.28,\"items\":[{\"name\":\"E"},{"lane":"right","kind":"tool_call","t":10.505850599962287,"turn":3,"name":"list_orders","args":"{\"customer_id\": 124, \"status\": \"delivered\"}"},{"lane":"right","kind":"tool_result","t":10.506242899980862,"turn":3,"name":"list_orders","raw_chars":1676,"chars":677,"ref":"ref_7","appended_summary":true,"summary_chars":677,"content":"[ContextRelay ref_7] 2 row(s). status: delivered 2. total: sum 1677.72, min 375.07, max 1302.65. [{\"id\":1599,\"customer_id\":124,\"date\":\"2026-06-13\",\"status\":\"delivered\",\"total\":375.07,\"items\":[{\"name\":\"Prime Headlamp\",\"category\":\"outdoor\",\"qty\":1,\"unit_price\":375.07}]},{\"id\":1495,\"customer_id\":124,\"date\":\"2026-05-01\",\"status\":\"delivered\",\"total\":1302.65,\"items\":[{\"name\":\"Classic Monitor Stand\",\"category\":\"office\",\"qty\":3,\"unit_price\":136.79},{\"name\":\"Eco Coffee Grinder\",\"category\":\"kitchen\",\"qty\":2,\"unit_price\":358.79},{\"name\":\"Summit Office Chair\",\"category\":\"office\",\"qty\":3,\"unit_price\":20.9}"},{"lane":"right","kind":"tool_call","t":10.506249299971387,"turn":3,"name":"list_orders","args":"{\"customer_id\": 163, \"status\": \"delivered\"}"},{"lane":"right","kind":"tool_result","t":10.507105099968612,"turn":3,"name":"list_orders","raw_chars":5223,"chars":1153,"ref":"ref_8","appended_summary":true,"summary_chars":1153,"content":"[ContextRelay ref_8] 6 row(s). status: delivered 6. total: sum 7294.54, min 566.11, max 2333.67. [{\"id\":638,\"customer_id\":163,\"date\":\"2026-06-19\",\"status\":\"delivered\",\"total\":731.73,\"items\":[{\"name\":\"Pro Yoga Mat\",\"category\":\"fitness\",\"qty\":3,\"unit_price\":172.48},{\"name\":\"Eco Office Chair\",\"category\":\"office\",\"qty\":3,\"unit_price\":71.43}]},{\"id\":1031,\"customer_id\":163,\"date\":\"2026-05-24\",\"status\":\"delivered\",\"total\":2230.93,\"items\":[{\"name\":\"Pro Kettlebell\",\"category\":\"fitness\",\"qty\":3,\"unit_price\":284.05},{\"name\":\"Eco Dumbbells\",\"category\":\"fitness\",\"qty\":2,\"unit_price\":93.41},{\"name\":\"Prime B"},{"lane":"right","kind":"tool_call","t":10.50711169996066,"turn":3,"name":"list_orders","args":"{\"customer_id\": 191, \"status\": \"delivered\"}"},{"lane":"right","kind":"tool_result","t":10.50843149999855,"turn":3,"name":"list_orders","raw_chars":7613,"chars":1420,"ref":"ref_9","appended_summary":true,"summary_chars":1420,"content":"[ContextRelay ref_9] 9 row(s). status: delivered 9. total: sum 10009.40, min 272.51, max 1645.74. [{\"id\":1945,\"customer_id\":191,\"date\":\"2026-06-14\",\"status\":\"delivered\",\"total\":1262.01,\"items\":[{\"name\":\"Prime Yoga Mat\",\"category\":\"fitness\",\"qty\":2,\"unit_price\":174.04},{\"name\":\"Compact Keyboard\",\"category\":\"office\",\"qty\":1,\"unit_price\":326.31},{\"name\":\"Compact Jump Rope\",\"category\":\"fitness\",\"qty\":2,\"unit_price\":293.81}]},{\"id\":1960,\"customer_id\":191,\"date\":\"2026-06-05\",\"status\":\"delivered\",\"total\":1630.47,\"items\":[{\"name\":\"Eco Office Chair\",\"category\":\"office\",\"qty\":2,\"unit_price\":71.43},{\"nam"},{"lane":"right","kind":"tool_call","t":10.508439299999736,"turn":3,"name":"list_orders","args":"{\"customer_id\": 198, \"status\": \"delivered\"}"},{"lane":"right","kind":"tool_result","t":10.509170099976473,"turn":3,"name":"list_orders","raw_chars":3564,"chars":1140,"ref":"ref_10","appended_summary":true,"summary_chars":1140,"content":"[ContextRelay ref_10] 4 row(s). status: delivered 4. total: sum 3520.64, min 109.41, max 1810.52. [{\"id\":420,\"customer_id\":198,\"date\":\"2026-06-12\",\"status\":\"delivered\",\"total\":699.1,\"items\":[{\"name\":\"Pro Keyboard\",\"category\":\"office\",\"qty\":1,\"unit_price\":88.64},{\"name\":\"Urban Knife Set\",\"category\":\"kitchen\",\"qty\":3,\"unit_price\":70.83},{\"name\":\"Classic Coffee Grinder\",\"category\":\"kitchen\",\"qty\":2,\"unit_price\":59.07},{\"name\":\"Pro Storage Bin\",\"category\":\"home\",\"qty\":1,\"unit_price\":279.83}]},{\"id\":196,\"customer_id\":198,\"date\":\"2026-05-23\",\"status\":\"delivered\",\"total\":1810.52,\"items\":[{\"name\":\"Stu"},{"lane":"right","kind":"call_start","t":10.509276799974032,"turn":4,"prompt_chars":12302},{"lane":"right","kind":"first_token","t":11.806533099967055,"turn":4,"ttft":1.2972508000093512},{"lane":"right","kind":"call_end","t":13.152063099958468,"turn":4,"prompt_tokens":3510,"cached_tokens":1024,"completion_tokens":274,"ttft":1.2972508000093512,"latency":2.642683500016574,"cost":0.0029448},{"lane":"right","kind":"tool_call","t":13.152077400009148,"turn":4,"name":"submit_answer","args":"{\"answer\": \"Liam Rossi spent the most on delivered orders: $10,009.40. (Full breakdown: Liam Kowalski $5,538.52; Lena Berg $1,677.72; Lily Tanaka $7,294.54; Liam Rossi $10,009.40; Liam Costa $3,520.64.)\"}"},{"lane":"right","kind":"answer","t":13.152087399968877,"answer":"Liam Rossi spent the most on delivered orders: $10,009.40. (Full breakdown: Liam Kowalski $5,538.52; Lena Berg $1,677.72; Lily Tanaka $7,294.54; Liam Rossi $10,009.40; Liam Costa $3,520.64.)","gold":null,"passed":null,"expands":0,"calls":4,"wall":13.091940800019074,"forks":1,"branches":5},{"lane":"right","kind":"done"}]};
+const $ = s => document.querySelector(s);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = (v, d = 0) => v == null || !isFinite(v) ? "–" : Number(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+const kfmt = v => v == null ? "–" : v >= 10000 ? fmt(v / 1000, 1) + "k" : fmt(v);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const NS = "http://www.w3.org/2000/svg";
+const TOOLS = ["find_customers", "list_orders", "get_order", "search_products"];
+const SHORT = { find_customers: "customers", list_orders: "orders", get_order: "order", search_products: "products" };
+const ktok = v => v >= 1000 ? fmt(v / 1000, 1) + "k" : fmt(v);
+const money1 = a => { const m = String(a || "").match(/\$?\d[\d,]*\.\d{2}/); return m ? (m[0][0] === "$" ? m[0] : "$" + m[0]) : String(a || "").slice(0, 11); };
+const tok = ch => Math.round((ch || 0) / 4);
+$("#mdl").textContent = TRACE.model.split("/").pop();
+$("#question").innerHTML = `<b>Question:</b> ${esc(TRACE.question)}`;
+
+/* ---------- static analysis of the trace (renders immediately) ---------- */
+function analyze(evs) {
+  const calls = [], tools = {}, br = {};
+  let cur = null, fork = null;
+  TOOLS.forEach(t => tools[t] = { trunk: 0, branch: 0, raw: 0, inctx: 0 });
+  evs.forEach(e => {
+    if (e.kind === "call_end") { cur = { turn: e.turn, prompt: e.prompt_tokens, cached: e.cached_tokens || 0, ttft: e.ttft, tools: [], branches: [] }; calls.push(cur); }
+    if (e.kind === "tool_result" && cur) { cur.tools.push(e); const t = tools[e.name]; t.trunk++; t.raw += tok(e.raw_chars); t.inctx += tok(e.chars); }
+    if (e.kind === "tool_call" && cur && e.name === "fork") fork = cur;
+    if (e.kind === "branch_call_end" && fork) { const b = br[e.branch] = br[e.branch] || { branch: e.branch, calls: [], tools: [] }; b.calls.push(e); }
+    if (e.kind === "branch_tool") { const b = br[e.branch] = br[e.branch] || { branch: e.branch, calls: [], tools: [] }; b.tools.push(e); const t = tools[e.name]; t.branch++; t.raw += tok(e.raw_chars); }
+    if (e.kind === "branch_answer" && br[e.branch]) br[e.branch].answer = e.answer;
+    if (e.kind === "join" && fork) fork.join = e;
+  });
+  if (fork) fork.branches = Object.values(br).sort((a, b) => a.branch - b.branch);
+  const ans = evs.find(e => e.kind === "answer");
+  const trunkSent = calls.reduce((a, c) => a + c.prompt, 0), trunkFresh = calls.reduce((a, c) => a + c.prompt - c.cached, 0);
+  const bcalls = Object.values(br).flatMap(b => b.calls);
+  const brSent = bcalls.reduce((a, c) => a + c.prompt_tokens, 0), brFresh = bcalls.reduce((a, c) => a + c.prompt_tokens - (c.cached_tokens || 0), 0);
+  const last = calls[calls.length - 1];
+  const rawInTrunk = Object.values(tools).reduce((a, t) => a + (t.inctx === t.raw && t.trunk ? t.raw : 0), 0);
+  return { calls, tools, ans, trunkSent, trunkFresh, brSent, brFresh, last, peak: Math.max(...calls.map(c => c.prompt)), bcalls: bcalls.length };
+}
+const A = { left: analyze(TRACE.left), right: analyze(TRACE.right) };
+// raw tokens of unfiltered tool output inside the trunk: baseline keeps every raw result; ours keeps none
+const rawTrunk = s => TRACE[s].filter(e => e.kind === "tool_result" && !e.ref).reduce((a, e) => a + tok(e.chars), 0);
+A.left.rawTrunk = rawTrunk("left"); A.right.rawTrunk = rawTrunk("right");
+
+function toolTable() {
+  const L = A.left.tools, R = A.right.tools;
+  let h = `<table class="pt"><thead><tr><th>Tool</th><th>Baseline calls</th><th>Baseline: tokens into context</th><th>ContextRelay trunk calls</th><th>Branch calls</th><th>Raw tokens returned (ours)</th><th>Tokens into the trunk (ours)</th><th>Kept out of the trunk</th></tr></thead><tbody>`;
+  let tot = [0, 0, 0, 0, 0, 0];
+  TOOLS.forEach(t => {
+    const l = L[t], r = R[t]; if (!l.trunk && !r.trunk && !r.branch) return;
+    const kept = r.raw ? 1 - r.inctx / r.raw : 0;
+    tot = [tot[0] + l.trunk, tot[1] + l.inctx, tot[2] + r.trunk, tot[3] + r.branch, tot[4] + r.raw, tot[5] + r.inctx];
+    h += `<tr><td>${t}</td><td>${l.trunk}</td><td>${fmt(l.inctx)}</td><td>${r.trunk}</td><td>${r.branch}</td><td>${fmt(r.raw)}</td><td>${fmt(r.inctx)}</td><td class="good">${fmt(kept * 100)}%</td></tr>`;
+  });
+  h += `<tr class="tot"><td>Total</td><td>${tot[0]}</td><td>${fmt(tot[1])}</td><td>${tot[2]}</td><td>${tot[3]}</td><td>${fmt(tot[4])}</td><td>${fmt(tot[5])}</td><td class="good">${fmt(tot[4] ? (1 - tot[5] / tot[4]) * 100 : 0)}%</td></tr>`;
+  $("#tools").innerHTML = h + `</tbody></table><p class="lede" style="font-size:12.5px;margin-top:8px">Branch lookups return their raw JSON only inside the branch; the trunk receives the one-line answers counted under the join.</p>`;
+}
+toolTable();
+
+$("#cbig").innerHTML = `
+  <div class="bad"><b>${fmt(A.left.rawTrunk)}</b><span>raw tool tokens in the baseline's main context</span></div>
+  <div class="good"><b>${fmt(A.right.rawTrunk)}</b><span>raw tool tokens in ContextRelay's trunk</span></div>
+  <div><b>${fmt(A.left.peak)}</b><span>baseline's biggest prompt</span></div>
+  <div class="good"><b>${fmt(A.right.peak)}</b><span>ContextRelay's biggest trunk prompt</span></div>`;
+
+(() => {
+  const L = A.left, R = A.right, f = R.calls.find(c => c.join);
+  const bc = f ? f.branches.flatMap(b => b.calls) : [];
+  const share = bc.length ? bc.reduce((a, c) => a + (c.cached_tokens || 0), 0) / bc.reduce((a, c) => a + c.prompt_tokens, 0) : 0;
+  const redo = R.calls.slice(R.calls.indexOf(f) + 1).some(c => c.tools.some(t => t.name === "list_orders"));
+  $("#honest").innerHTML = [
+    `<li><b>Same answer on both sides:</b> ${esc((L.ans && L.ans.answer || "").slice(0, 90))}${L.ans && L.ans.passed != null ? (L.ans.passed ? " (correct)" : "") : ""}</li>`,
+    `<li><b>Smaller main context:</b> the biggest prompt was ${fmt(L.peak)} tokens for the baseline and ${fmt(R.peak)} for ContextRelay's trunk (${fmt(L.peak / R.peak, 1)}x smaller).</li>`,
+    `<li><b>Faster last call:</b> time to first token on the final call was ${fmt(L.last.ttft, 2)}s for the baseline vs ${fmt(R.last.ttft, 2)}s, because the baseline had ${fmt(L.last.prompt - L.last.cached)} uncached tokens to read and ContextRelay ${fmt(R.last.prompt - R.last.cached)}.</li>`,
+    f ? `<li><b>Branches hit the cache:</b> ${f.branches.length} branches made ${bc.length} calls with ${fmt(share * 100)}% of their input served from cache, because each starts from the trunk's exact prompt and one branch warmed it first.</li>` : "",
+    `<li><b>Zero raw JSON in the trunk:</b> the baseline carried ${fmt(L.rawTrunk)} raw tool tokens; ContextRelay's trunk carried ${fmt(R.rawTrunk)}.</li>`,
+    redo ? `<li><b>Weak spot:</b> after the branches answered, the trunk re-ran the same lookups to double-check, so total tokens including branches (${fmt(R.trunkSent + R.brSent)}) were higher than the baseline's (${fmt(L.trunkSent)}) in this run. Tightening the fork instruction ("trust branch answers") is the next fix. Plain ContextRelay is the main benchmark result.</li>` : "",
+  ].join("");
+})();
+
+/* ---------- architecture diagrams ---------- */
+function mk(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+const C = (a, b, c1, c2) => `M${a[0]},${a[1]} C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${b[0]},${b[1]}`;
+const LAYOUT = {
+  left: {
+    h: 400, nodes: {
+      user: { x: 14, y: 14, w: 112, h: 46, t: "You", s: "the question" },
+      agent: { x: 214, y: 14, w: 132, h: 46, t: "Agent loop", s: "harness · runs tools" },
+      model: { x: 434, y: 14, w: 132, h: 46, t: "Model", s: "GLM-5.3 · Fireworks" },
+      ctx: { x: 14, y: 150, w: 200, h: 128, t: "Conversation", s: "one list, everything appended" },
+      tools: { x: 386, y: 150, w: 180, h: 128, t: "Shop tools", s: "return raw JSON" },
+    },
+    edges: {
+      ask: { d: C([126, 44], [214, 44], [166, 64], [176, 64]), l: "question", lx: 170, ly: 78 },
+      send: { d: C([114, 150], [434, 50], [120, 80], [360, 60]), l: "prompt = whole conversation", lx: 300, ly: 92 },
+      call: { d: C([500, 60], [346, 48], [470, 100], [380, 76]), l: "tool calls", lx: 440, ly: 104 },
+      query: { d: C([300, 60], [470, 150], [300, 120], [440, 120]), l: "query", lx: 370, ly: 132 },
+      raw: { d: C([386, 230], [214, 230], [330, 260], [270, 260]), l: "raw JSON appended in full", lx: 300, ly: 272 },
+      reply: { d: C([214, 40], [126, 40], [190, 30], [150, 30]), l: "answer", lx: 170, ly: 28 },
+    },
+  },
+  right: {
+    h: 520, nodes: {
+      user: { x: 14, y: 14, w: 112, h: 46, t: "You", s: "the question" },
+      agent: { x: 214, y: 14, w: 132, h: 46, t: "Agent loop", s: "harness · runs tools" },
+      model: { x: 434, y: 14, w: 132, h: 46, t: "Model", s: "GLM-5.3 · Fireworks" },
+      ctx: { x: 14, y: 150, w: 170, h: 128, t: "Trunk context", s: "append-only · cache-warm" },
+      relay: { x: 206, y: 150, w: 160, h: 128, t: "ContextRelay", s: "summarize · pointer · store" },
+      tools: { x: 388, y: 150, w: 178, h: 128, t: "Shop tools", s: "return raw JSON" },
+      store: { x: 206, y: 300, w: 160, h: 50, t: "Ref store", s: "raw kept outside the prompt" },
+      b1: { x: 14, y: 410, w: 104, h: 62, t: "Branch 1", s: "waiting" }, b2: { x: 127, y: 410, w: 104, h: 62, t: "Branch 2", s: "waiting" },
+      b3: { x: 240, y: 410, w: 104, h: 62, t: "Branch 3", s: "waiting" }, b4: { x: 353, y: 410, w: 104, h: 62, t: "Branch 4", s: "waiting" },
+      b5: { x: 466, y: 410, w: 100, h: 62, t: "Branch 5", s: "waiting" },
+    },
+    edges: {
+      ask: { d: C([126, 44], [214, 44], [166, 64], [176, 64]), l: "question", lx: 170, ly: 78 },
+      send: { d: C([99, 150], [434, 50], [110, 80], [360, 60]), l: "prompt = small trunk", lx: 290, ly: 92 },
+      call: { d: C([500, 60], [346, 48], [470, 100], [380, 76]), l: "tool calls", lx: 440, ly: 104 },
+      query: { d: C([300, 60], [470, 150], [300, 120], [440, 120]), l: "query", lx: 375, ly: 132 },
+      toRelay: { d: C([388, 214], [366, 214], [380, 214], [372, 214]), l: "" },
+      toStore: { d: C([286, 278], [286, 300], [286, 288], [286, 292]), l: "raw rows" },
+      summary: { d: C([206, 214], [184, 214], [198, 214], [190, 214]), l: "" },
+      expand: { d: C([206, 330], [100, 278], [150, 340], [100, 320]), l: "expand(ref)", lx: 132, ly: 330, dash: true },
+      fork: { d: C([280, 60], [280, 410], [600, 150], [560, 380]), l: "fork(questions)", lx: 512, ly: 340 },
+      bshop: { d: C([400, 410], [477, 278], [430, 360], [470, 320]), l: "branch reads", lx: 470, ly: 300 },
+      join: { d: C([66, 410], [60, 278], [40, 380], [40, 320]), l: "1-line answers", lx: 58, ly: 372 },
+      reply: { d: C([214, 40], [126, 40], [190, 30], [150, 30]), l: "answer", lx: 170, ly: 28 },
+    },
+  },
+};
+const P = (n, side) => [side === "l" ? n.x : side === "r" ? n.x + n.w : n.x + n.w / 2, side === "t" ? n.y : side === "b" ? n.y + n.h : n.y + n.h / 2];
+
+class Lane {
+  constructor(side) {
+    this.side = side; this.root = $(side === "left" ? "#L" : "#R"); this.ours = side === "right";
+    const lay = LAYOUT[side];
+    this.root.innerHTML = `<div class="lh"><h2><i style="background:${this.ours ? "var(--s-ours)" : "var(--s-full)"}"></i>${this.ours ? "ContextRelay + fork-join" : "Baseline · full history"}</h2><span class="s">${this.ours ? "summaries + pointers + branches" : "every raw result appended"}</span></div>
+      <svg class="ar" viewBox="0 0 580 ${lay.h}" role="img" aria-label="${this.ours ? "ContextRelay" : "Baseline"} harness diagram"></svg>
+      <div class="cap" data-k="cap">Press Play to replay the recorded run.</div>
+      <div class="usage">
+        <div><div class="eyebrow" style="margin-bottom:6px">What the model reads on this call</div><div class="ctxbar" data-k="bar"></div>
+          <div class="ctxkey"><span><em style="background:var(--base)"></em>system + question + calls</span>${this.ours ? `<span><em style="background:var(--sum)"></em>summaries + refs</span><span><em style="background:var(--join)"></em>branch answers</span>` : `<span><em style="background:var(--raw)"></em>raw JSON</span>`}</div>
+          <div class="cline" data-k="cline">0 tokens</div></div>
+        <div class="meters">
+          <div class="meter"><span class="eyebrow">Model calls</span><span class="num" data-k="mc">0</span></div>
+          <div class="meter"><span class="eyebrow">Tool calls</span><span class="num" data-k="tc">0</span></div>
+          <div class="meter"><span class="eyebrow">Tokens sent</span><span class="num" data-k="ts">0</span></div>
+          <div class="meter"><span class="eyebrow">Read fresh</span><span class="num" data-k="tf">0</span></div>
+          <div class="meter ${this.ours ? "safe" : "alert"}"><span class="eyebrow">Raw in main context</span><span class="num" data-k="rw">0</span></div>
+          <div class="meter"><span class="eyebrow">${this.ours ? "Branch calls" : "Last 1st token"}</span><span class="num" data-k="bx">${this.ours ? "0" : "–"}</span></div>
+        </div>
+      </div>`;
+    this.k = {}; this.root.querySelectorAll("[data-k]").forEach(e => this.k[e.dataset.k] = e);
+    const svg = this.svg = this.root.querySelector("svg"); this.n = {}; this.e = {};
+    if (this.ours) {   // the firewall around the trunk
+      mk("rect", { x: 6, y: 140, width: 186, height: 148, rx: 12, class: "fw" }, svg);
+      mk("text", { x: 14, y: 300, class: "fwl" }, svg).textContent = "NO RAW JSON PAST THIS LINE";
+      mk("rect", { x: 6, y: 398, width: 568, height: 84, rx: 12, class: "fw", style: "stroke:var(--fork)" }, svg);
+      mk("text", { x: 14, y: 496, class: "fwl", style: "fill:var(--fork)" }, svg).textContent = "BRANCHES · START FROM THE CACHED TRUNK · DISCARDED AFTER ONE LINE";
+    }
+    for (const [k, v] of Object.entries(lay.edges)) {
+      let d = v.d, l = v.l, lx = v.lx, ly = v.ly;
+      if (Array.isArray(v)) { const a = lay.nodes[v[0][0]], b = lay.nodes[v[1][0]]; const pa = P(a, v[0][1]), pb = P(b, v[1][1]); d = C(pa, pb, [pa[0] + 40, pa[1]], [pb[0] - 40, pb[1]]); l = v[2]; }
+      const p = mk("path", { d, class: "e" + (v.dash ? " dash" : "") }, svg), len = p.getTotalLength(), mid = p.getPointAtLength(len / 2);
+      if (l) mk("text", { x: lx ?? mid.x, y: (ly ?? mid.y) - 5, class: "el", "text-anchor": "middle" }, svg).textContent = l;
+      this.e[k] = { p, len };
+    }
+    for (const [k, b] of Object.entries(lay.nodes)) {
+      const g = mk("g", { class: "n" + (["relay", "store"].includes(k) ? " ours" : "") + (k[0] === "b" && k.length === 2 ? " br" : "") }, svg);
+      mk("rect", { x: b.x, y: b.y, width: b.w, height: b.h, rx: 10 }, g);
+      mk("text", { x: b.x + 10, y: b.y + 19, class: "t" }, g).textContent = b.t;
+      const s = mk("text", { x: b.x + 10, y: b.y + 34, class: "s" }, g); s.textContent = b.s;
+      const lines = [];
+      if (b.h > 60) for (let i = 0; i < 5; i++) lines.push(mk("text", { x: b.x + 10, y: b.y + 54 + i * 15, class: "v" }, g));
+      else if (b.h > 50 && k[0] === "b") lines.push(mk("text", { x: b.x + 10, y: b.y + 52, class: "v" }, g));
+      this.n[k] = { g, s, lines };
+    }
+    this.dots = mk("g", {}, svg);
+    this.reset();
+  }
+  reset() {
+    this.calls = 0; this.toolCalls = 0; this.sent = 0; this.fresh = 0; this.raw = 0; this.bcalls = 0; this.segs = [];
+    this.tcount = {}; TOOLS.forEach(t => this.tcount[t] = { n: 0, raw: 0, ctx: 0 });
+    this.store = 0; this.basePrompt = 0;
+    ["mc", "tc", "ts", "tf", "rw"].forEach(k => { delete this.k[k].dataset.v; this.k[k].textContent = "0"; });
+    this.k.bx.textContent = this.ours ? "0" : "–";
+    this.cap("Press Play to replay the recorded run.");
+    this.lines("tools", TOOLS.map(t => `${SHORT[t]} ×0`));
+    this.lines("ctx", this.ours ? ["summaries only", "0 tokens"] : ["raw results appended", "0 tokens"]);
+    if (this.ours) { this.lines("relay", ["rule-based summary", "keeps ids & totals", "drops free text", "0 refs written"]); this.n.store.s.textContent = "raw kept outside the prompt";
+      for (let i = 1; i <= 5; i++) { this.n["b" + i].s.textContent = "waiting"; this.n["b" + i].lines[0].textContent = ""; this.n["b" + i].g.classList.remove("ok", "on"); } }
+    this.n.model.s.textContent = "GLM-5.3 · Fireworks";
+    this.drawBar(0, 0);
+  }
+  lines(k, arr) { const n = this.n[k]; if (!n) return; n.lines.forEach((t, i) => t.textContent = arr[i] || ""); }
+  cap(h) { this.k.cap.innerHTML = h; }
+  on(k, ms = 800) { const g = this.n[k] && this.n[k].g; if (!g) return; g.classList.add("on"); clearTimeout(g._t); g._t = setTimeout(() => g.classList.remove("on"), ms); }
+  set(k, v) { const el = this.k[k], from = el.dataset.v == null ? 0 : +el.dataset.v; el.dataset.v = v; if (reduce || from === v) { el.textContent = kfmt(v); return; }
+    el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); const t0 = performance.now();
+    const st = now => { const q = Math.min(1, (now - t0) / 600); if (+el.dataset.v !== v) return; el.textContent = kfmt(from + (v - from) * (1 - Math.pow(1 - q, 3))); if (q < 1) requestAnimationFrame(st); }; requestAnimationFrame(st); }
+  flow(k, n, color, o = {}) {
+    const e = this.e[k]; if (!e) return; e.p.classList.add("hot"); e.p.style.stroke = color; clearTimeout(e._t);
+    const dur = (o.dur || 900) / SPEED, gap = (o.gap || 70) / SPEED; n = Math.max(1, Math.min(o.max || 14, Math.round(n)));
+    e._t = setTimeout(() => { e.p.classList.remove("hot"); e.p.style.stroke = ""; }, dur + n * gap + 300);
+    if (reduce) return;
+    for (let i = 0; i < n; i++) {
+      const c = mk("circle", { r: o.r || 3.8, fill: color, class: "p", opacity: 0 }, this.dots), t0 = performance.now() + i * gap;
+      const st = now => { const q = (now - t0) / dur; if (q < 0) return requestAnimationFrame(st); if (q >= 1) return c.remove();
+        const pt = e.p.getPointAtLength(e.len * (1 - Math.pow(1 - q, 2))); c.setAttribute("cx", pt.x); c.setAttribute("cy", pt.y); c.setAttribute("opacity", q > .85 ? (1 - q) / .15 : 1); requestAnimationFrame(st); };
+      requestAnimationFrame(st);
+    }
+  }
+  drawBar(prompt, cached) {
+    const tot = Math.max(1, prompt), used = this.segs.reduce((a, s) => a + s.tok, 0), base = Math.max(0, prompt - used);
+    const all = [{ c: "var(--base)", tok: base }, ...this.segs];
+    const peak = Math.max(A.left.peak, A.right.peak);
+    this.k.bar.innerHTML = all.map(s => `<i style="width:${(s.tok / peak * 100).toFixed(2)}%;background:${s.c}" title="${fmt(s.tok)} tokens"></i>`).join("");
+    this.k.cline.textContent = prompt ? `${fmt(prompt)} tokens this call · ${fmt(cached)} from cache · ${fmt(prompt - cached)} read fresh` : "0 tokens";
+  }
+  handle(ev) {
+    const gold = css("--crimson-ink"), fork = css("--fork");
+    switch (ev.kind) {
+      case "call_start": this.on("ctx"); this.n.model.g.classList.add("think"); this.n.model.s.textContent = `reading call ${ev.turn}`;
+        this.flow("send", 5, this.ours ? css("--cached") : css("--fresh"), { gap: 60 }); this.cap(`<b>Call ${ev.turn}:</b> the agent sends ${this.ours ? "the small trunk" : "the whole conversation"} to the model.`); break;
+      case "first_token": this.n.model.g.classList.remove("think"); this.on("model", 500); break;
+      case "call_end": this.calls++; this.sent += ev.prompt_tokens; this.fresh += ev.prompt_tokens - (ev.cached_tokens || 0);
+        this.set("mc", this.calls); this.set("ts", this.sent); this.set("tf", this.fresh); this.n.model.g.classList.remove("think");
+        this.n.model.s.textContent = `call ${ev.turn} · ${kfmt(ev.prompt_tokens)} in`;
+        if (!this.ours && ev.ttft != null) this.k.bx.textContent = fmt(ev.ttft, 2) + "s";
+        this.drawBar(ev.prompt_tokens, ev.cached_tokens || 0);
+        this.lines("ctx", [this.ours ? `${this.segs.length} summaries + answers` : `${this.segs.length} raw results`, `${fmt(ev.prompt_tokens)} tokens`, `${fmt(ev.cached_tokens || 0)} cached`]);
+        this.cap(`<b>Call ${ev.turn}</b> read ${fmt(ev.prompt_tokens)} tokens: ${fmt(ev.cached_tokens || 0)} from cache, ${fmt(ev.prompt_tokens - (ev.cached_tokens || 0))} fresh.`); break;
+      case "tool_call": this.flow("call", 3, css("--ink"), { gap: 90 }); this.on("agent");
+        if (ev.name === "submit_answer") { this.cap(`<b>Answer:</b> ${esc(JSON.parse(ev.args || "{}").answer || "").slice(0, 120)}`); this.flow("reply", 5, css("--good"), { gap: 80 }); this.on("user", 1500); break; }
+        if (ev.name === "fork") { const q = JSON.parse(ev.args || "{}").questions || []; this.flow("fork", q.length + 3, fork, { gap: 60, dur: 1100 });
+          this.cap(`<b>Fork:</b> ${q.length} independent lookups become branches. Each branch starts from this exact trunk prompt, so its prefix is already in the cache.`); break; }
+        if (TOOLS.includes(ev.name)) { this.toolCalls++; this.set("tc", this.toolCalls); this.flow("query", 2, css("--ink"), { gap: 90 }); this.on("tools"); } break;
+      case "tool_result": { const t = this.tcount[ev.name]; t.n++; t.raw += tok(ev.raw_chars); t.ctx += tok(ev.chars);
+        this.lines("tools", TOOLS.map(x => `${SHORT[x]} ×${this.tcount[x].n}${this.tcount[x].n ? " · " + ktok(this.tcount[x].raw) + " raw" : ""}`));
+        if (ev.ref) { this.flow("toRelay", 4, css("--fresh"), { gap: 40 }); this.on("relay", 1200); this.store += tok(ev.raw_chars);
+          setTimeout(() => { this.flow("toStore", 3, gold, { gap: 50 }); this.on("store"); this.flow("summary", 2, gold, { gap: 80 }); }, 500 / SPEED);
+          this.n.store.s.textContent = `${kfmt(this.store)} tokens kept out`; this.lines("relay", ["rule-based summary", "keeps ids & totals", "drops free text", `${ev.ref} written`]);
+          this.segs.push({ c: "var(--sum)", tok: tok(ev.chars) });
+          this.cap(`<b>${esc(ev.name)}</b> returned ${fmt(tok(ev.raw_chars))} raw tokens. ContextRelay stored them as <b>${esc(ev.ref)}</b> and appended a ${fmt(tok(ev.chars))}-token summary.`);
+        } else { this.flow("raw", Math.max(2, tok(ev.raw_chars) / 250), css("--fresh"), { gap: 35, max: 16 }); this.raw += tok(ev.chars); this.set("rw", this.raw);
+          this.segs.push({ c: "var(--raw)", tok: tok(ev.chars) });
+          this.cap(`<b>${esc(ev.name)}</b> returned ${fmt(tok(ev.raw_chars))} raw tokens, appended in full. They will be re-read on every later call.`); }
+        break; }
+      case "expand": this.flow("expand", 4, gold, { gap: 80 }); this.on("store"); break;
+      case "branch_start": { const n = this.n["b" + ev.branch]; if (n) { n.g.classList.add("on"); n.s.textContent = "running"; } break; }
+      case "branch_call_end": { this.bcalls++; this.set("bx", this.bcalls); this.sent += ev.prompt_tokens; this.fresh += ev.prompt_tokens - (ev.cached_tokens || 0); this.set("ts", this.sent); this.set("tf", this.fresh);
+        const n = this.n["b" + ev.branch]; if (n) n.lines[0].textContent = `${ktok(ev.prompt_tokens)} · ${fmt((ev.cached_tokens || 0) / Math.max(1, ev.prompt_tokens) * 100)}% hit`; break; }
+      case "branch_tool": { const t = this.tcount[ev.name]; if (t) { t.n++; t.raw += tok(ev.raw_chars); } this.toolCalls++; this.set("tc", this.toolCalls);
+        this.lines("tools", TOOLS.map(x => `${SHORT[x]} ×${this.tcount[x].n}${this.tcount[x].n ? " · " + ktok(this.tcount[x].raw) + " raw" : ""}`));
+        this.flow("bshop", 3, fork, { gap: 70 }); this.on("tools"); this.store += tok(ev.raw_chars); this.n.store.s.textContent = `${kfmt(this.store)} tokens kept out`;
+        const n = this.n["b" + ev.branch]; if (n) n.s.textContent = `${SHORT[ev.name] || ev.name} ${ktok(tok(ev.raw_chars))} raw`; break; }
+      case "branch_answer": { const n = this.n["b" + ev.branch]; if (n) { n.g.classList.remove("on"); n.g.classList.add("ok"); n.s.textContent = "✓ " + money1(ev.answer); } break; }
+      case "join": this.flow("join", ev.branches + 2, fork, { gap: 80 }); this.on("ctx", 1200); this.segs.push({ c: "var(--join)", tok: tok(ev.chars) });
+        this.cap(`<b>Join:</b> only ${ev.branches} one-line answers (${fmt(tok(ev.chars))} tokens) enter the trunk. The raw orders stayed inside the branches.`); break;
+    }
+  }
+}
+
+/* ---------- call timeline (static, highlighted as the replay runs) ---------- */
+function timeline(side, el) {
+  const a = A[side], ours = side === "right";
+  let h = `<table class="tl"><thead><tr><th>${ours ? "ContextRelay" : "Baseline"}</th><th>Tool calls on this step</th><th class="r">Prompt</th></tr></thead><tbody>`;
+  a.calls.forEach(c => {
+    const tools = c.tools.map(t => `<span class="tc"><b>${esc(t.name)}</b> <span class="x">raw ${fmt(tok(t.raw_chars))} → ${t.ref ? `${fmt(tok(t.chars))} summary (${esc(t.ref)})` : "all of it into the conversation"}</span></span>`).join("")
+      + (c.join ? `<span class="tc"><b style="color:var(--fork)">fork</b> <span class="x">→ ${c.branches.length} branches, ${fmt(tok(c.join.chars))} tokens of answers back</span></span>` : "")
+      + (c === a.last ? `<span class="tc"><b style="color:var(--good)">submit_answer</b></span>` : "");
+    const fr = c.prompt - c.cached;
+    h += `<tr class="call" data-t="${c.turn}"><td>call ${c.turn}</td><td>${tools || '<span class="x">–</span>'}</td><td class="r">${fmt(c.prompt)}<div class="mini"><i style="width:${c.cached / Math.max(A.left.peak, A.right.peak) * 120}px;background:var(--cached)"></i><i style="width:${fr / Math.max(A.left.peak, A.right.peak) * 120}px;background:var(--fresh)"></i></div></td></tr>`;
+    (c.branches || []).forEach(b => b.calls.forEach((bc, i) => {
+      const bt = i === 0 ? b.tools.map(t => `<span class="tc"><b>${esc(t.name)}</b> <span class="x">raw ${fmt(tok(t.raw_chars))} → ${fmt(tok(t.chars))} inside the branch</span></span>`).join("") : `<span class="tc"><b style="color:var(--good)">answer</b> <span class="x">${esc(String(b.answer || "").slice(0, 60))}</span></span>`;
+      h += `<tr class="br"><td>branch ${b.branch}.${i + 1}</td><td>${bt}</td><td class="r">${fmt(bc.prompt_tokens)}<div class="mini"><i style="width:${(bc.cached_tokens || 0) / Math.max(A.left.peak, A.right.peak) * 120}px;background:var(--cached)"></i><i style="width:${(bc.prompt_tokens - (bc.cached_tokens || 0)) / Math.max(A.left.peak, A.right.peak) * 120}px;background:var(--fresh)"></i></div></td></tr>`;
+    }));
+  });
+  const tot = ours ? `${fmt(a.trunkSent)} trunk + ${fmt(a.brSent)} branches = ${fmt(a.trunkSent + a.brSent)}` : fmt(a.trunkSent);
+  el.innerHTML = h + `</tbody></table><p class="cline">Tokens sent: ${tot} · read fresh: ${fmt(a.trunkFresh + (a.brFresh || 0))}${ours ? ` (branch calls ${a.bcalls})` : ""}</p>`;
+}
+timeline("left", $("#tlL")); timeline("right", $("#tlR"));
+
+/* ---------- replay clock ---------- */
+let SPEED = 1, playing = false, T = 0, idx = { left: 0, right: 0 }, raf = null, lastNow = 0;
+const lanes = { left: new Lane("left"), right: new Lane("right") };
+const END = Math.max(...["left", "right"].map(s => Math.max(...TRACE[s].map(e => e.t || 0)))) + 0.8;
+function advanceTo(t) {
+  ["left", "right"].forEach(s => { const evs = TRACE[s]; while (idx[s] < evs.length && (evs[idx[s]].t || 0) <= t) lanes[s].handle(evs[idx[s]++]); });
+  $("#clock").textContent = fmt(t, 1) + " s"; $("#scrub").style.width = Math.min(100, t / END * 100) + "%";
+}
+function loop(now) { if (!playing) return; T += (now - lastNow) / 1000 * SPEED; lastNow = now; advanceTo(T); if (T >= END) { stop(); return; } raf = requestAnimationFrame(loop); }
+function play() { if (T >= END) restart(); playing = true; $("#play").textContent = "❚❚ Pause"; lastNow = performance.now(); raf = requestAnimationFrame(loop); }
+function stop() { playing = false; $("#play").textContent = "▶ Play"; cancelAnimationFrame(raf); }
+function restart() { stop(); T = 0; idx = { left: 0, right: 0 }; lanes.left.reset(); lanes.right.reset(); advanceTo(0); }
+function nextStep() {
+  stop(); const nx = ["left", "right"].map(s => TRACE[s][idx[s]]).filter(Boolean).map(e => e.t || 0);
+  if (!nx.length) return; T = Math.min(...nx) + 0.001; advanceTo(T);
+}
+$("#play").onclick = () => playing ? stop() : play();
+$("#step").onclick = nextStep;
+$("#restart").onclick = restart;
+$("#speed").onchange = e => SPEED = +e.target.value || 1;
+document.addEventListener("keydown", e => { if (e.target.tagName === "SELECT") return; if (e.key === " ") { e.preventDefault(); playing ? stop() : play(); } if (e.key === "ArrowRight") nextStep(); });
+// open in a finished state so every number is visible at rest, then the viewer can replay
+T = END; advanceTo(END);
+})();
+</script>
+</body>
+</html>

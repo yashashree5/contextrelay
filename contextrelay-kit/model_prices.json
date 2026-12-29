@@ -1,0 +1,5 @@
+{
+  "_note": "$ per 1M tokens for each model, from its page on fireworks.ai. Fill these in; until then cost rows use the Settings prices for every model.",
+  "accounts/fireworks/models/glm-5p3": {"in": null, "cached": null, "out": null},
+  "accounts/fireworks/models/kimi-k3": {"in": null, "cached": null, "out": null}
+}

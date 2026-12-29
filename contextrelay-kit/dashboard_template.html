@@ -264,6 +264,32 @@ footer { color: var(--ink-3); font-size: 12px; font-family: var(--f-mono); }
   .chart .line.draw { stroke-dashoffset: 0; }
 }
 </style>
+<style id="cr-theme">
+/* Brand theme: forest green #06110C page, charcoal black #171717 surfaces, crimson red #A31C1B accent.
+   Crimson is lifted to #D9423F where it is text or a thin line, so it stays readable on charcoal.
+   Selector :root:not(#cr-x) outranks the pages' own light/dark token blocks. */
+:root:not(#cr-x) {
+  color-scheme: dark;
+  --forest: #06110C; --charcoal: #171717; --crimson: #A31C1B; --crimson-ink: #D9423F;
+  --bg: #06110C; --panel: #171717; --panel-2: #212121; --rule: #2e2e2e;
+  --ink: #EDEBE6; --ink-2: #B9BBB5; --ink-3: #868B86;
+  --s-relay_append: #D9423F; --s-full: #4A8FE0; --s-truncate: #E08A3C; --s-relay_rewrite: #2FA37A;
+  --s-fork_join: #9C8CF0; --s-fork_join_sim: #47A866; --s-frontier: #D86BB0;
+  --cached: #2FBF86; --fresh: #F0A04B; --edited: #FF5FA2; --bad: #FF5FA2; --good: #4CC07A; --saved: #2FBF86; --warn: #E0A53A;
+  --glow: rgba(163, 28, 27, .20); --hatch: rgba(237, 235, 230, .06);
+}
+body { background: var(--forest) !important; }
+.btn.primary { background: var(--crimson) !important; color: #FFF5F2 !important; border-color: transparent !important; }
+.btn.primary:hover { background: #B8231F !important; }
+.mark { background: conic-gradient(from 200deg, var(--crimson), #E8635E, var(--crimson)) !important; }
+.mark::after { background: var(--forest) !important; }
+.lane.ours { box-shadow: 0 0 0 1px color-mix(in srgb, var(--crimson) 70%, transparent) !important; }
+/* architecture page: its stage and overlays used fixed navy tints */
+.stage { background: radial-gradient(120% 90% at 45% 35%, #0D1F16 0%, var(--forest) 70%) !important; }
+.hud, .card, .lbl { background-color: rgba(23, 23, 23, .86) !important; }
+.endcap { background: rgba(6, 17, 12, .6) !important; }
+</style>
+
 
 <div class="wrap">
   <header class="top">

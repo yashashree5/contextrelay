@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ContextRelay Evaluation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: the judges' checklist first (official criteria, each with live status from the benchmark), then the measured results, then the run panel. */
+:root {
+  color-scheme: dark;
+  --bg: #101218; --panel: #171a22; --panel-2: #1f232d; --rule: #2b303c;
+  --ink: #ecebe6; --ink-2: #b6b9c6; --ink-3: #868a9c;
+  --s-full: #3987e5; --s-truncate: #d95926; --s-relay_rewrite: #199e70; --s-relay_append: #c98500; --s-frontier: #d55181;
+  --s-fork_join: #9085e9; --s-fork_join_sim: #3fa05a;
+  --cached: #2fbf86; --fresh: #ff7a52; --edited: #ff4d6d; --good: #46b06a; --bad: #e66767; --warn: #e0a53a;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f-body); }
+h1, h2, h3 { font-family: var(--f-display); margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+.eyebrow { font: 600 11px/1.2 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--s-relay_append); outline-offset: 2px; }
+.btn { border: 1px solid var(--rule); background: var(--panel-2); border-radius: 10px; padding: 9px 14px; cursor: pointer; font-weight: 600; font-size: 14px; white-space: nowrap; color: var(--ink); text-decoration: none; display: inline-block; }
+.btn:hover { border-color: var(--ink-3); }
+.btn.primary { background: var(--s-relay_append); border-color: transparent; color: #14161c; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.top { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; padding: 16px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); max-width: 1480px; margin: 0 auto; }
+.brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mark { width: 28px; height: 28px; border-radius: 8px; background: conic-gradient(from 200deg, var(--s-full), var(--s-relay_append), var(--s-full)); position: relative; }
+.mark::after { content: ""; position: absolute; inset: 7px; border-radius: 4px; background: var(--bg); }
+.brand b { font: 800 20px var(--f-display); }
+.pagetabs { display: flex; gap: 4px; padding: 3px; margin-left: 6px; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; }
+.pagetabs a { padding: 5px 11px; border-radius: 7px; color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: 13px; }
+.pagetabs a.on { background: var(--panel-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule); }
+
+.ev { max-width: 1480px; margin: 0 auto; padding: 22px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 18px; }
+.ev h1 { font-size: clamp(28px, 3.6vw, 40px); font-weight: 800; }
+.ev .lede { color: var(--ink-2); max-width: 78ch; margin: 8px 0 0; }
+.weights { display: grid; grid-template-columns: 40fr 25fr 20fr 10fr 5fr; gap: 4px; }
+.weights div { border-radius: 10px; padding: 12px; background: var(--panel); border: 1px solid var(--rule); min-width: 0; }
+.weights div.focus { border-color: var(--s-relay_append); background: color-mix(in srgb, var(--s-relay_append) 12%, var(--panel)); }
+.weights b { font: 800 26px/1 var(--f-display); display: block; }
+.weights span { font-size: 12.5px; color: var(--ink-2); display: block; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; }
+.weights small { font-size: 11.5px; color: var(--ink-3); display: block; margin-top: 4px; }
+.score { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 16px; border-radius: 14px; background: var(--panel); border: 1px solid var(--rule); }
+.score .big { font: 800 34px/1 var(--f-display); }
+.score .bar { flex: 1 1 260px; height: 12px; border-radius: 6px; background: var(--panel-2); overflow: hidden; }
+.score .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--bad), var(--warn), var(--good)); transition: width 1s cubic-bezier(.2,.8,.2,1); }
+.crit { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; }
+.crit .row { display: grid; grid-template-columns: 34px minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1.05fr); gap: 14px; padding: 13px 16px; align-items: start; border-top: 1px solid var(--rule); }
+.crit .row:first-child { border-top: 0; }
+.crit .row.head { background: var(--panel-2); font: 600 11px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); padding-block: 9px; }
+.crit .st { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 800 14px var(--f-display); border: 2px solid currentColor; }
+.crit .st.ok { color: var(--good); } .crit .st.no { color: var(--bad); } .crit .st.part { color: var(--warn); } .crit .st.wait { color: var(--ink-3); }
+.crit .req b { display: block; font-size: 14.5px; }
+.crit .req q { display: block; font-size: 12.5px; color: var(--ink-3); quotes: "“" "”"; margin-top: 2px; }
+.crit .evd { font: 12.5px/1.5 var(--f-mono); color: var(--ink-2); }
+.crit .evd b { color: var(--ink); }
+.crit .fix { font-size: 13px; color: var(--ink-2); }
+.crit .fix code { font: 11.5px var(--f-mono); background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 2px 5px; display: inline-block; margin-top: 4px; word-break: break-all; }
+.crit .row.no { box-shadow: inset 4px 0 0 var(--bad); } .crit .row.part { box-shadow: inset 4px 0 0 var(--warn); } .crit .row.ok { box-shadow: inset 4px 0 0 var(--good); }
+.crit .row.anim { animation: rowin .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d); }
+@keyframes rowin { from { opacity: .001; transform: translateY(6px); } }
+.mats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.mats label { display: flex; gap: 10px; align-items: flex-start; padding: 12px; background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; cursor: pointer; font-size: 13px; color: var(--ink-2); }
+.mats input { accent-color: var(--good); width: 16px; height: 16px; margin-top: 2px; flex: none; }
+.mats b { display: block; color: var(--ink); font-size: 14px; }
+.sec { display: flex; justify-content: space-between; align-items: end; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+@media (max-width: 1000px) { .crit .row { grid-template-columns: 34px minmax(0, 1fr); } .crit .row > :nth-child(n+3) { grid-column: 2; } .crit .row.head { display: none; } .mats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .weights { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .mats { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---- why / dataset / difference matrix ---- */
+.why { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.why div { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 14px; }
+.why b { display: block; font: 700 15px var(--f-display); margin-bottom: 4px; }
+.why p { margin: 0; font-size: 13px; color: var(--ink-2); }
+.why .n { font: 800 13px var(--f-mono); color: var(--crimson-ink, #D9423F); letter-spacing: .08em; display: block; margin-bottom: 6px; }
+.dsgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 16px; }
+.box { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 16px; min-width: 0; }
+.box h3 { font-size: 17px; margin-bottom: 10px; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.facts div { background: var(--panel-2); border-radius: 10px; padding: 10px 12px; }
+.facts b { display: block; font: 800 24px/1.05 var(--f-display); font-variant-numeric: tabular-nums; }
+.facts span { font-size: 12px; color: var(--ink-3); }
+.toolsz { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; }
+.toolsz div { display: grid; grid-template-columns: 130px minmax(0, 1fr) 70px; gap: 10px; align-items: center; font: 12px var(--f-mono); color: var(--ink-2); }
+.toolsz .tr { height: 12px; background: var(--panel-2); border-radius: 0 4px 4px 0; position: relative; }
+.toolsz .tr i { position: absolute; inset: 0 auto 0 0; border-radius: 0 4px 4px 0; background: var(--fresh); transform-origin: left; animation: dgrow .9s cubic-bezier(.2,.8,.2,1) both; }
+.toolsz div > b { text-align: right; color: var(--ink); }
+@keyframes dgrow { from { transform: scaleX(0); } }
+.reasons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.reasons li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; padding: 10px 12px; background: var(--panel-2); border-radius: 10px; font-size: 13.5px; color: var(--ink-2); }
+.reasons li i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--crimson, #A31C1B); color: #fff; font: 700 11px var(--f-mono); font-style: normal; }
+.reasons li b { color: var(--ink); }
+table.tt, table.alt, table.dm { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.tt th, table.alt th, table.dm th { font: 600 10.5px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+table.tt td, table.alt td, table.dm td { padding: 9px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; color: var(--ink-2); }
+table.tt td:first-child, table.alt td:first-child { color: var(--ink); font-weight: 600; white-space: nowrap; }
+table.tt td small { display: block; font: 11.5px var(--f-mono); color: var(--ink-3); margin-top: 3px; }
+.tw2 { overflow-x: auto; }
+table.dm { min-width: 920px; font-variant-numeric: tabular-nums; }
+table.dm td.num { font: 600 13.5px var(--f-mono); color: var(--ink); text-align: right; white-space: nowrap; }
+table.dm th.num { text-align: right; }
+table.dm td.m b { color: var(--ink); display: block; }
+table.dm td.m small { font: 11px var(--f-mono); color: var(--ink-3); }
+table.dm tr.grp td { background: var(--panel-2); color: var(--ink); font: 700 12px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; }
+table.dm tr.grp td span { color: var(--ink-3); font-weight: 400; text-transform: none; letter-spacing: 0; }
+.dbar { position: relative; height: 8px; border-radius: 4px; background: var(--panel-2); margin-top: 6px; min-width: 120px; }
+.dbar i { position: absolute; top: 0; bottom: 0; border-radius: 4px; transform-origin: left; animation: dgrow .9s cubic-bezier(.2,.8,.2,1) both; }
+.dchip { font: 700 12.5px var(--f-mono); white-space: nowrap; }
+.dchip.good { color: var(--good); } .dchip.bad { color: var(--bad); } .dchip.flat { color: var(--ink-2); }
+.bar2 { font-size: 12px; color: var(--ink-3); }
+.pill2 { display: inline-flex; gap: 5px; align-items: center; font: 700 10.5px/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; padding: 5px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.pill2.ok { color: var(--good); } .pill2.no { color: var(--bad); } .pill2.info { color: var(--ink-3); } .pill2.wait { color: var(--warn); }
+.crit2 { font: 600 10.5px var(--f-mono); color: var(--crimson-ink, #D9423F); white-space: nowrap; }
+.runbox { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 12px; border: 1px dashed var(--rule); font: 13px var(--f-mono); color: var(--ink-2); }
+.runbox .pb { flex: 1 1 240px; height: 10px; border-radius: 5px; background: var(--panel-2); overflow: hidden; }
+.runbox .pb i { display: block; height: 100%; width: 0; background: var(--crimson, #A31C1B); transition: width .8s; }
+@media (max-width: 1100px) { .why { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dsgrid { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .why, .facts { grid-template-columns: 1fr; } }
+</style>
+<style id="cr-theme">
+/* Brand theme: forest green #06110C page, charcoal black #171717 surfaces, crimson red #A31C1B accent.
+   Crimson is lifted to #D9423F where it is text or a thin line, so it stays readable on charcoal.
+   Selector :root:not(#cr-x) outranks the pages' own light/dark token blocks. */
+:root:not(#cr-x) {
+  color-scheme: dark;
+  --forest: #06110C; --charcoal: #171717; --crimson: #A31C1B; --crimson-ink: #D9423F;
+  --bg: #06110C; --panel: #171717; --panel-2: #212121; --rule: #2e2e2e;
+  --ink: #EDEBE6; --ink-2: #B9BBB5; --ink-3: #868B86;
+  --s-relay_append: #D9423F; --s-full: #4A8FE0; --s-truncate: #E08A3C; --s-relay_rewrite: #2FA37A;
+  --s-fork_join: #9C8CF0; --s-fork_join_sim: #47A866; --s-frontier: #D86BB0;
+  --cached: #2FBF86; --fresh: #F0A04B; --edited: #FF5FA2; --bad: #FF5FA2; --good: #4CC07A; --saved: #2FBF86; --warn: #E0A53A;
+  --glow: rgba(163, 28, 27, .20); --hatch: rgba(237, 235, 230, .06);
+}
+body { background: var(--forest) !important; }
+.btn.primary { background: var(--crimson) !important; color: #FFF5F2 !important; border-color: transparent !important; }
+.btn.primary:hover { background: #B8231F !important; }
+.mark { background: conic-gradient(from 200deg, var(--crimson), #E8635E, var(--crimson)) !important; }
+.mark::after { background: var(--forest) !important; }
+.lane.ours { box-shadow: 0 0 0 1px color-mix(in srgb, var(--crimson) 70%, transparent) !important; }
+/* architecture page: its stage and overlays used fixed navy tints */
+.stage { background: radial-gradient(120% 90% at 45% 35%, #0D1F16 0%, var(--forest) 70%) !important; }
+.hud, .card, .lbl { background-color: rgba(23, 23, 23, .86) !important; }
+.endcap { background: rgba(6, 17, 12, .6) !important; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"></span><b>ContextRelay</b>
+    <nav class="pagetabs" aria-label="Pages"><a href="/">Live</a><a href="/chat">Chat</a><a href="/architecture">Architecture</a><a class="on" href="/eval" aria-current="page">Evaluation</a></nav></div>
+</header>
+
+<main class="ev">
+  <div>
+    <div class="eyebrow">Fireworks: Deploy with Microsoft & NVIDIA · submission and judging</div>
+    <h1>What the judges need, and where we stand</h1>
+    <p class="lede">The official evaluation standards, each checked live against our benchmark results. Benchmark evaluation is 40% of the score: "a meaningful, reliable advantage over a frontier-model baseline, supported by evidence."</p>
+  </div>
+
+  <div class="weights" aria-label="Judging weights">
+    <div class="focus"><b>40%</b><span>Benchmark evaluation</span><small>Advantage over a frontier baseline, with evidence</small></div>
+    <div><b>25%</b><span>Business value</span><small>Clear user, valuable problem</small></div>
+    <div><b>20%</b><span>Technical execution</span><small>Working build, real experiments</small></div>
+    <div><b>10%</b><span>Presentation</span><small>Clear demo of results</small></div>
+    <div><b>5%</b><span>Docs</span><small>Reproducible</small></div>
+  </div>
+
+  
+  <section aria-labelledby="hWhy" style="display:flex;flex-direction:column;gap:12px">
+    <div><div class="eyebrow">Why we run a benchmark at all</div><h2 id="hWhy" style="font-size:22px;margin-top:4px">One good demo can be luck. 100 held-out tasks cannot.</h2></div>
+    <div class="why">
+      <div><span class="n">40% OF THE SCORE</span><b>Judges grade evidence</b><p>Benchmark evaluation is the biggest criterion. It asks for a reliable advantage "supported by evidence", not a single example.</p></div>
+      <div><span class="n">SAME TASKS</span><b>A fair comparison</b><p>Baseline and ContextRelay answer the exact same 100 questions with the same model, tools, prompt and checker. Only the context policy changes.</p></div>
+      <div><span class="n">HELD OUT</span><b>No tuning on the test</b><p>The 100 test tasks were never used to tune anything. Prompts and the summarizer may only be tuned on 20 separate dev tasks.</p></div>
+      <div><span class="n">STATISTICS</span><b>Not luck, measured</b><p>Accuracy gets a 95% confidence interval, and an exact paired test says whether any accuracy gap between the two is real.</p></div>
+    </div>
+    <div class="runbox" id="runbox"><span id="runTxt">Checking benchmark status…</span><div class="pb"><i id="runPb"></i></div></div>
+  </section>
+
+  <section aria-labelledby="hData" style="display:flex;flex-direction:column;gap:14px">
+    <div><div class="eyebrow">The benchmark dataset</div><h2 id="hData" style="font-size:22px;margin-top:4px">ContextRelay Shop: a seeded e-commerce database with SQL-graded agent tasks</h2>
+      <p class="lede">A fake online shop in SQLite, generated from a fixed seed so every machine gets identical data. The agent answers questions by calling four shop tools that return large JSON, exactly like real business APIs. Every correct answer is computed in advance by an SQL query, so grading is automatic and strict.</p></div>
+    <div class="dsgrid">
+      <div class="box">
+        <h3>What is in it (measured from shop.db)</h3>
+        <div class="facts" id="dsFacts"></div>
+        <div class="eyebrow" style="margin-top:14px">Size of one tool result, in tokens (measured)</div>
+        <div class="toolsz" id="dsTools"></div>
+        <p style="font-size:12.5px;color:var(--ink-3);margin:10px 0 0">A list result is 2,000 to 3,400 tokens. An agent that keeps every raw result re-sends all of them on every later call. That is the exact problem ContextRelay solves.</p>
+      </div>
+      <div class="box">
+        <h3>Why we chose this dataset</h3>
+        <ol class="reasons">
+          <li><i>1</i><span><b>It reproduces the problem we solve.</b> Tool outputs are big (2K to 3.4K tokens per list call) and each task needs 3 to 6 tool calls, so context grows call by call the way it does in real agents.</span></li>
+          <li><i>2</i><span><b>Grading is exact and automatic.</b> Each answer is computed by SQL, and the checker is strict (a name, a number or an email). No LLM judge, so no judge bias and no judge cost.</span></li>
+          <li><i>3</i><span><b>Every task has exactly one correct answer.</b> The generator throws away any question with a tie, so a pass is unambiguous.</span></li>
+          <li><i>4</i><span><b>It needs real reading, not guessing.</b> Customers share first and last names, so the agent must pick the exact person; answers depend on dates, statuses and line items buried in the JSON.</span></li>
+          <li><i>5</i><span><b>The only variable is the context policy.</b> Same data, tools, prompt, model and checker for both sides, so any difference comes from ContextRelay alone.</span></li>
+          <li><i>6</i><span><b>Reproducible and held out.</b> Fixed seeds, 100 test tasks spread over 4 task types, plus 20 separate dev tasks with zero overlap for tuning.</span></li>
+          <li><i>7</i><span><b>Cheap enough for 100+ tasks today.</b> No user simulator and no external services, so the full test set runs within the event.</span></li>
+        </ol>
+      </div>
+    </div>
+    <div class="box">
+      <h3>The four task types (25 test tasks each)</h3>
+      <div class="tw2"><table class="tt"><thead><tr><th>Type</th><th>What it asks</th><th>Example from the test set</th><th>Tools used</th><th>Why it is hard</th></tr></thead><tbody id="dsTypes"></tbody></table></div>
+    </div>
+    <div class="box">
+      <h3>Alternatives we considered</h3>
+      <div class="tw2"><table class="alt"><thead><tr><th>Dataset</th><th>Why not the primary benchmark</th></tr></thead><tbody>
+        <tr><td>BFCL v3 multi-turn (Berkeley)</td><td>A strong public benchmark, but its backend executes the tools, so ContextRelay would need a custom handler that intercepts every tool result and the expand call. Planned as the public follow-up check, not finished within the event.</td></tr>
+        <tr><td>τ-bench</td><td>Needs an LLM to simulate the user, which adds cost and noise to every run, and its tool outputs are small, so it does not stress context size.</td></tr>
+        <tr><td>LongFuncEval</td><td>Measures exactly this problem (accuracy drops as tool outputs grow from 10K to 80K tokens), but its data is not released.</td></tr>
+        <tr><td>Real production logs</td><td>Private data cannot be published, and the event rules require a public, reproducible repo.</td></tr>
+      </tbody></table></div>
+      <p style="font-size:12.5px;color:var(--ink-3);margin:10px 0 0"><b style="color:var(--ink-2)">Honest limit:</b> the data is synthetic. Payloads copy the verbosity of real e-commerce APIs, but they are not production traffic. Disclosed in the README.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="hDiff" style="display:flex;flex-direction:column;gap:12px">
+    <div><div class="eyebrow">Baseline vs ours · every metric the judges look at</div><h2 id="hDiff" style="font-size:22px;margin-top:4px">The difference matrix</h2>
+      <p class="lede">Full history (the baseline) against ContextRelay on the same held-out tasks. Each row says which judging criterion it serves, the pre-registered bar set before the run, and whether the bar is met.</p></div>
+    <div class="box tw2" id="dmBox"><p class="lede">Loading results…</p></div>
+  </section>
+
+  <div class="score"><span class="eyebrow">Evaluation standards met</span><span class="big" id="cScore">–</span><div class="bar"><i id="cBar"></i></div><span id="cNote" style="font-size:13px;color:var(--ink-2)"></span></div>
+
+  <div class="crit" id="crit" aria-live="polite"><div class="row head"><span></span><span>Requirement</span><span>Our evidence</span><span>To do</span></div></div>
+
+  <div class="sec"><div><div class="eyebrow">Required submission materials · due 4:30 PM Pacific, start by 3:30</div><h2 style="font-size:20px;margin-top:4px">Submission checklist</h2></div><span style="font-size:12px;color:var(--ink-3)">Ticks are saved in this browser only.</span></div>
+  <div class="mats" id="mats"></div>
+  <div class="sec"><div><div class="eyebrow">Measured results</div><h2 style="font-size:20px;margin-top:4px">Benchmark on the held-out test set</h2></div></div>
+</main>
+
+
+<!-- ===== Benchmark over the held-out test set (added below the architecture replay) ===== -->
+<style>
+body { overflow: auto !important; }
+.bx { --bad: #e66767; --warn: #c98500; max-width: 1480px; margin: 0 auto; padding: 4px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 18px; }
+.bx h2 { font-size: 26px; } .bx h3 { font-size: 16px; margin-bottom: 10px; }
+.bx .lede { color: var(--ink-2); max-width: 75ch; margin: 6px 0 0; }
+.bx .card2 { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 16px; min-width: 0; }
+.bx .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.bx .tag { font: 500 12px/1 var(--f-mono); padding: 7px 10px; border: 1px solid var(--rule); border-radius: 999px; color: var(--ink-2); }
+.bx .tag b { color: var(--ink); }
+.bx .tag.mock { border-style: dashed; color: var(--ink); }
+.bx .verdicts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.bx .v { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.bx .v .eyebrow { display: block; }
+.bx .v .n { font: 800 30px/1.05 var(--f-display); font-variant-numeric: tabular-nums; }
+.bx .v p { margin: 0; font-size: 13px; color: var(--ink-2); }
+.bx .v.good .n { color: var(--good); } .bx .v.bad .n { color: var(--bad); } .bx .v.flat .n { color: var(--ink); }
+.bx .grid2 { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; }
+.bx .tw { overflow-x: auto; }
+.bx table.sc { width: 100%; min-width: 640px; border-collapse: collapse; font: 13px var(--f-mono); font-variant-numeric: tabular-nums; }
+.bx table.sc th, .bx table.sc td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+.bx table.sc th { font: 600 11px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.bx table.sc th:first-child, .bx table.sc td:first-child { text-align: left; font-family: var(--f-body); color: var(--ink-2); }
+.bx table.sc td:first-child small { display: block; font: 11px var(--f-mono); color: var(--ink-3); }
+.bx table.sc td.best { color: var(--good); font-weight: 600; }
+.bx table.sc .ours { background: color-mix(in srgb, var(--s-relay_append) 9%, transparent); }
+.bx table.sc th i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
+.bx table.sc tr.sect td { color: var(--ink-3); font: 600 10.5px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; padding-top: 14px; border-bottom: 0; }
+.bx .types { display: flex; flex-direction: column; gap: 12px; }
+.bx .ty { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; align-items: center; }
+.bx .ty .nm { font-size: 13px; } .bx .ty .nm small { display: block; font: 11px var(--f-mono); color: var(--ink-3); }
+.bx .ty .bars { display: flex; flex-direction: column; gap: 3px; }
+.bx .ty .br { position: relative; height: 14px; background: var(--panel-2); border-radius: 0 4px 4px 0; }
+.bx .ty .br i { position: absolute; inset: 0 auto 0 0; border-radius: 0 4px 4px 0; transform-origin: left; animation: bxgrow .9s cubic-bezier(.2,.8,.2,1) both; }
+.bx .ty .br span { position: absolute; left: calc(var(--w) + 6px); top: 50%; transform: translateY(-50%); font: 600 10.5px var(--f-mono); color: var(--ink); white-space: nowrap; }
+@keyframes bxgrow { from { transform: scaleX(0); } }
+.bx .cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(18px, 1fr)); gap: 4px; margin-top: 8px; }
+.bx .cell { aspect-ratio: 1; border-radius: 4px; animation: bxpop .4s cubic-bezier(.2,.8,.3,1.4) both; animation-delay: var(--d); cursor: default; }
+@keyframes bxpop { from { transform: scale(.2); opacity: .001; } }
+.bx .c-both { background: var(--good); } .bx .c-ours { background: var(--s-relay_append); } .bx .c-base { background: var(--bad); } .bx .c-none { background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--rule); }
+.bx .keyr { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); margin-top: 10px; }
+.bx .keyr span { display: inline-flex; align-items: center; gap: 6px; } .bx .keyr i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.bx .tests { display: flex; flex-direction: column; gap: 6px; font: 12.5px var(--f-mono); color: var(--ink-2); margin-top: 12px; }
+.bx .tests b { color: var(--ink); }
+.bx .run { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.bx .run label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink-2); }
+.bx .run select { background: var(--panel-2); border: 1px solid var(--rule); border-radius: 8px; padding: 6px 9px; color: var(--ink); }
+.bx .prog { height: 10px; border-radius: 5px; background: var(--panel-2); overflow: hidden; flex: 1 1 220px; }
+.bx .prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--s-full), var(--s-relay_append)); transition: width .6s; }
+.bx .status { font: 12.5px var(--f-mono); color: var(--ink-2); }
+.bx .status.err { color: var(--bad); }
+.bx .empty { color: var(--ink-3); font-size: 14px; }
+.bx .defs { font-size: 12.5px; color: var(--ink-3); margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+.bx .defs b { color: var(--ink-2); }
+.bx-jump { position: fixed; right: 18px; bottom: 74px; z-index: 30; }
+@media (max-width: 1000px) { .bx .verdicts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bx .grid2 { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .bx .verdicts { grid-template-columns: 1fr; } .bx .ty { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .bx * { animation: none !important; transition: none !important; } }
+</style>
+
+
+<section class="bx" id="bench" aria-labelledby="bxTitle">
+  <div>
+    <h2 id="bxTitle">Does it hold up on every prompt?</h2>
+    <p class="lede">One good run can be luck. These numbers come from running the same held-out test tasks under each policy, with the same model, tools and checker. Accuracy has a 95% confidence interval, and every comparison with the baseline uses an exact paired test on the same tasks.</p>
+    <div class="meta" id="bxMeta"><span class="tag">Loading…</span></div>
+  </div>
+
+  <div class="verdicts" id="bxVerdicts"></div>
+
+  <div class="grid2">
+    <div class="card2"><h3>Scorecard</h3><div class="tw" id="bxScore"><p class="empty">Loading…</p></div></div>
+    <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+      <div class="card2"><h3>Accuracy by task type</h3><div class="types" id="bxTypes"></div></div>
+      <div class="card2">
+        <h3 id="bxGridTitle">Task by task: baseline vs ours</h3>
+        <div class="cells" id="bxCells"></div>
+        <div class="keyr">
+          <span><i class="c-both"></i>both correct</span><span><i class="c-ours"></i>only ours correct</span>
+          <span><i class="c-base"></i>only baseline correct</span><span><i class="c-none"></i>both wrong</span>
+        </div>
+        <div class="tests" id="bxTests"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card2">
+    <h3>Run the benchmark</h3>
+    <div class="run">
+      <label for="bxN">Test tasks <select id="bxN"><option value="12">12</option><option value="20" selected>20</option><option value="40">40</option><option value="100">100 (all)</option></select></label>
+      <span id="bxPols"></span>
+      <button class="btn primary" id="bxRun" type="button" style="padding:9px 16px;font-size:14px">Run benchmark</button>
+      <button class="btn" id="bxStop" type="button" disabled>Stop</button>
+      <div class="prog" aria-hidden="true"><i id="bxProg"></i></div>
+    </div>
+    <p class="status" id="bxStatus" role="status"></p>
+    <ul class="defs">
+      <li><b>Accuracy</b>: correct answers ÷ all tasks. Every task has exactly one correct answer, computed in advance with SQL.</li>
+      <li><b>Precision</b>: correct ÷ tasks where the agent gave an answer. <b>Answer rate</b>: tasks with an answer ÷ all tasks.</li>
+      <li><b>TTFT</b>: time to first token per model call (median and p95). <b>Wall clock</b>: whole task, start to answer.</li>
+      <li><b>Paired test</b>: exact McNemar on the same tasks. It only counts tasks where the two policies disagree; p ≥ 0.05 means no significant difference.</li>
+      <li>Tasks are spread evenly over the four task types. Runs use the model and prices in Settings and spend credits (about 6 model calls per task per policy).</li>
+    </ul>
+  </div>
+</section>
+
+<script>
+(function () {
+  "use strict";
+  const $ = s => document.querySelector(s);
+  const fmt = (v, d = 0) => v == null || !isFinite(v) ? "–" : Number(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+  const pct = v => v == null ? "–" : fmt(v * 100) + "%";
+  const kfmt = v => v == null ? "–" : v >= 10000 ? fmt(v / 1000, 1) + "k" : fmt(v);
+  const money = v => v == null ? "–" : "$" + fmt(v, v < 1 ? 3 : 2);
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const COL = p => css("--s-" + p) || ({ fork_join: "#9085e9", fork_join_sim: "#3fa05a" })[p] || css("--s-full");
+  const TYPE = { most_pending: "Most pending orders", spend_compare: "Spend comparison", cheaper_in_category: "Cheaper in category", busiest_in_city: "Busiest in city" };
+  const ALLP = ["full", "truncate", "relay_rewrite", "relay_append", "fork_join"];
+  let poll = null;
+
+  // jump button: show only while the architecture replay is on screen; also add it to the replay's end screen
+  const jump = $("#bxJump"), sec = $("#bench");
+  if (jump) new IntersectionObserver(es => es.forEach(e => jump.hidden = e.isIntersecting), { threshold: .05 }).observe(sec);
+  const endcap = document.querySelector("#endcap div");
+  if (endcap) endcap.insertAdjacentHTML("beforeend", `<p style="margin-top:14px"><a class="btn" href="#bench">See benchmark results on all test tasks ↓</a></p>`);
+
+  $("#bxPols").innerHTML = ALLP.map(p => `<label for="bxp-${p}"><input type="checkbox" id="bxp-${p}" value="${p}" ${p === "full" || p === "relay_append" ? "checked" : ""}>${{ full: "Full history", truncate: "Truncate", relay_rewrite: "Relay-rewrite", relay_append: "ContextRelay", fork_join: "Fork-join" }[p]}</label>`).join("");
+
+  function render(D) {
+    const st = D.status || {};
+    showStatus(st);
+    if (!D.ok) {
+      $("#bxMeta").innerHTML = `<span class="tag">No results yet</span>`;
+      $("#bxVerdicts").innerHTML = `<div class="v flat" style="grid-column:1/-1"><span class="eyebrow">Nothing measured yet</span><p>${esc(D.message)} Pick the tasks and policies below and press Run benchmark.</p></div>`;
+      $("#bxScore").innerHTML = `<p class="empty">The scorecard appears after the first run.</p>`; $("#bxTypes").innerHTML = ""; $("#bxCells").innerHTML = ""; $("#bxTests").innerHTML = "";
+      return;
+    }
+    const S = D.summary, B = D.baseline, O = D.ours, P = D.policies;
+    $("#bxMeta").innerHTML = [D.mock ? `<span class="tag mock"><b>MOCK</b> pipeline test, not results</span>` : "",
+      `<span class="tag">Model <b>${esc(D.models.join(", "))}</b></span>`, `<span class="tag"><b>${D.tasks}</b> of ${D.test_tasks} test tasks × <b>${P.length}</b> policies</span>`,
+      `<span class="tag">Source <b>${esc(D.source)}/</b></span>`, `<span class="tag">Updated <b>${esc(D.updated)}</b></span>`,
+      D.cached_reported ? "" : `<span class="tag">Provider reported no cached tokens</span>`].join("");
+    // verdict cards
+    const b = S[B], o = S[O], t = (D.paired || []).find(x => x.policy === O);
+    const v = [];
+    if (b && o && O !== B) {
+      const d = (o.accuracy - b.accuracy) * 100, sig = t && t.p < .05;
+      v.push(`<div class="v ${d >= -2 ? "good" : sig ? "bad" : "flat"}"><span class="eyebrow">Accuracy · ${o.runs} tasks</span><span class="n">${pct(o.accuracy)} vs ${pct(b.accuracy)}</span><p>${esc(o.label)} vs baseline. ${t ? `Paired test p = ${fmt(t.p, 3)}: ${sig ? (d > 0 ? "ours is significantly better" : "ours is significantly worse") : "no significant difference"}.` : ""}</p></div>`);
+      const x = b.tokens_per_task / Math.max(1, o.tokens_per_task);
+      v.push(`<div class="v ${x > 1.2 ? "good" : "flat"}"><span class="eyebrow">Tokens sent per task</span><span class="n">${fmt(x, 1)}x fewer</span><p>${kfmt(o.tokens_per_task)} vs ${kfmt(b.tokens_per_task)} tokens, averaged over every task.</p></div>`);
+      const c = o.cost_per_1000_correct && b.cost_per_1000_correct ? b.cost_per_1000_correct / o.cost_per_1000_correct : null;
+      v.push(`<div class="v ${c && c > 1.2 ? "good" : "flat"}"><span class="eyebrow">Cost per correct answer</span><span class="n">${c ? fmt(c, 1) + "x cheaper" : "–"}</span><p>${money(o.cost_per_1000_correct)} vs ${money(b.cost_per_1000_correct)} per 1,000 correct, at Settings prices.</p></div>`);
+      const tt = o.ttft_p50 && b.ttft_p50 ? (1 - o.ttft_p50 / b.ttft_p50) * 100 : null;
+      v.push(`<div class="v ${tt > 5 ? "good" : tt < -5 ? "bad" : "flat"}"><span class="eyebrow">Time to first token · median</span><span class="n">${tt == null ? "–" : (tt >= 0 ? fmt(tt) + "% faster" : fmt(-tt) + "% slower")}</span><p>${fmt(o.ttft_p50, 2)}s vs ${fmt(b.ttft_p50, 2)}s per model call.</p></div>`);
+    } else v.push(`<div class="v flat" style="grid-column:1/-1"><span class="eyebrow">Need two policies</span><p>Run the baseline and ContextRelay together to see the comparison.</p></div>`);
+    $("#bxVerdicts").innerHTML = v.join("");
+    // scorecard: rows = metrics, columns = policies; best value per row in green
+    const rows = [
+      ["Quality", null],
+      ["Accuracy", "correct ÷ all tasks", p => S[p].accuracy, pct, "max", p => `<small>${pct(S[p].accuracy_ci[0])}–${pct(S[p].accuracy_ci[1])}</small>`],
+      ["Precision", "correct ÷ answered", p => S[p].precision, pct, "max"],
+      ["Answer rate", "gave an answer", p => S[p].answer_rate, pct, "max"],
+      ["Tokens and cache", null],
+      ["Tokens sent / task", "branches included", p => S[p].tokens_per_task, kfmt, "min"],
+      ["Read fresh / task", "not from cache", p => S[p].fresh_per_task, kfmt, "min"],
+      ["Cached share", "of input tokens", p => S[p].cached_share, pct, "max"],
+      ["Peak prompt", "largest call, mean", p => S[p].peak_prompt, kfmt, "min"],
+      ["Speed", null],
+      ["TTFT median", "per model call", p => S[p].ttft_p50, v => fmt(v, 2) + "s", "min"],
+      ["TTFT p95", "slow tail", p => S[p].ttft_p95, v => fmt(v, 2) + "s", "min"],
+      ["Wall clock median", "per task", p => S[p].wall_p50, v => fmt(v, 1) + "s", "min"],
+      ["Model calls / task", "trunk", p => S[p].calls_per_task, v => fmt(v, 1), "min"],
+      ["Cost", null],
+      ["Cost / 1,000 tasks", "Settings prices", p => S[p].cost_per_1000, money, "min"],
+      ["Cost / 1,000 correct", "the main metric", p => S[p].cost_per_1000_correct, money, "min"],
+      ["Other", null],
+      ["Expand calls / task", "summary not enough", p => S[p].expands_per_task, v => fmt(v, 2), null],
+      ["Errors", "failed runs", p => S[p].errors, v => fmt(v), "min"],
+    ];
+    let h = `<table class="sc"><thead><tr><th>Metric</th>${P.map(p => `<th class="${p === O ? "ours" : ""}"><i style="background:${COL(p)}"></i>${esc(S[p].label)}</th>`).join("")}</tr></thead><tbody>`;
+    rows.forEach(r => {
+      if (!r[1] && r[2] === undefined) { h += `<tr class="sect"><td colspan="${P.length + 1}">${r[0]}</td></tr>`; return; }
+      const [name, sub, get, f, best, extra] = r, vals = P.map(get), ok = vals.filter(x => x != null);
+      const bv = best === "max" ? Math.max(...ok) : best === "min" ? Math.min(...ok) : null;
+      h += `<tr><td>${name}<small>${sub}</small></td>${P.map((p, i) => `<td class="${p === O ? "ours" : ""} ${best && vals[i] != null && vals[i] === bv && P.length > 1 ? "best" : ""}">${f(vals[i])}${extra ? extra(p) : ""}</td>`).join("")}</tr>`;
+    });
+    $("#bxScore").innerHTML = h + "</tbody></table>";
+    // accuracy by task type
+    const types = [...new Set(P.flatMap(p => Object.keys(S[p].by_type)))];
+    $("#bxTypes").innerHTML = types.map(ty => `<div class="ty"><div class="nm">${esc(TYPE[ty] || ty)}<small>${S[P[0]].by_type[ty] ? S[P[0]].by_type[ty].n : 0} tasks each</small></div><div class="bars">${P.map((p, i) => {
+      const a = S[p].by_type[ty] ? S[p].by_type[ty].accuracy : 0;
+      return `<div class="br" style="--w:${a * 88}%" title="${esc(S[p].label)}: ${pct(a)}"><i style="width:${a * 88}%;background:${COL(p)};animation-delay:${i * 80}ms"></i><span>${pct(a)}</span></div>`; }).join("")}</div></div>`).join("")
+      + `<div class="keyr">${P.map(p => `<span><i style="background:${COL(p)}"></i>${esc(S[p].label)}</span>`).join("")}</div>`;
+    // task-by-task grid
+    $("#bxGridTitle").textContent = `Task by task: ${S[B].label} vs ${S[O] ? S[O].label : ""}`;
+    $("#bxCells").innerHTML = (D.grid || []).map((g, i) => {
+      const cls = g.baseline && g.ours ? "c-both" : g.ours ? "c-ours" : g.baseline ? "c-base" : "c-none";
+      const txt = g.baseline && g.ours ? "both correct" : g.ours ? "only ours correct" : g.baseline ? "only baseline correct" : "both wrong";
+      return `<div class="cell ${cls}" style="--d:${i * 18}ms" title="${esc(g.task)}: ${txt}"></div>`; }).join("");
+    $("#bxTests").innerHTML = (D.paired || []).map(x => `<div><b>${esc(S[x.policy].label)}</b> vs baseline on ${x.pairs} tasks: both correct ${x.both}, only this ${x.only_this}, only baseline ${x.only_baseline}, both wrong ${x.neither} · McNemar p = <b>${fmt(x.p, 3)}</b></div>`).join("");
+  }
+
+  function showStatus(st) {
+    const run = !!st.running, s = $("#bxStatus");
+    $("#bxRun").disabled = run; $("#bxStop").disabled = !run;
+    $("#bxProg").style.width = st.total ? (st.done / st.total * 100) + "%" : "0";
+    if (run) s.textContent = `Running ${st.policy || ""} · ${st.done} of ${st.total} task runs done${st.errors ? ` · ${st.errors} errors` : ""} · model ${st.model}`;
+    else if (st.finished) s.textContent = `Last run finished: ${st.done} of ${st.total} task runs${st.errors ? `, ${st.errors} errors` : ""}${st.cancel ? " (stopped early)" : ""}.`;
+    s.className = "status" + (st.errors ? " err" : "");
+    clearTimeout(poll);
+    if (run) poll = setTimeout(load, 2500);
+  }
+
+  async function load() {
+    try { render(await (await fetch("/api/benchmark")).json()); }
+    catch (e) { $("#bxStatus").textContent = "Could not reach live_server.py. Is it still running?"; }
+  }
+  $("#bxRun").onclick = async () => {
+    const pols = ALLP.filter(p => $("#bxp-" + p).checked), n = +$("#bxN").value;
+    if (!pols.length) { $("#bxStatus").textContent = "Pick at least one policy."; return; }
+    $("#bxStatus").textContent = `Starting ${n} tasks × ${pols.length} policies (about ${fmt(n * pols.length * 6)} model calls)…`;
+    try {
+      const r = await fetch("/api/benchmark/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ policies: pols, n }) });
+      const j = await r.json();
+      if (!r.ok || !j.ok) { $("#bxStatus").textContent = j.error || "Could not start."; $("#bxStatus").className = "status err"; return; }
+      showStatus(j.status);
+    } catch (e) { $("#bxStatus").textContent = "Could not reach live_server.py."; }
+  };
+  $("#bxStop").onclick = () => fetch("/api/benchmark/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stop: true }) }).then(load);
+  load();
+})();
+</script>
+
+
+<script>
+(function () {
+  "use strict";
+  const $ = s => document.querySelector(s);
+  const fmt = (v, d = 0) => v == null || !isFinite(v) ? "–" : Number(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+  const pct = v => v == null ? "–" : fmt(v * 100) + "%";
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const FRONTIER_CMD = 'python run.py --model <frontier-model> --base-url <frontier-endpoint> --api-key-env FRONTIER_API_KEY --policies full --label frontier --compat';
+  const MATS = [["Project overview", "Task, intended user, approach, why the result matters"], ["Public open-source repo", "Setup instructions and the evaluation code"],
+    ["Before-and-after results", "Baseline model, dataset, metric, method"], ["Demo video under 120 s", "Problem, approach, measured result"]];
+  let ticked = {}; try { ticked = JSON.parse(localStorage.getItem("cr-mats") || "{}"); } catch (e) {}
+  $("#mats").innerHTML = MATS.map(([n, d], i) => `<label for="mat${i}"><input type="checkbox" id="mat${i}" ${ticked[i] ? "checked" : ""}><span><b>${n}</b>${d}</span></label>`).join("");
+  $("#mats").addEventListener("change", e => { ticked[e.target.id.slice(3)] = e.target.checked; try { localStorage.setItem("cr-mats", JSON.stringify(ticked)); } catch (err) {} });
+
+  function rows(D) {
+    const ok = D && D.ok, S = ok ? D.summary : {}, P = ok ? D.policies : [];
+    const ours = ok ? D.ours : "relay_append", base = ok ? D.baseline : "full";
+    const fr = P.includes("frontier");
+    const tO = ok ? (D.paired || []).find(x => x.policy === ours) : null;
+    const tF = ok && fr ? (D.paired || []).find(x => x.policy === ours) : null;
+    const models = ok ? D.models : [];
+    const fireworks = models.some(m => String(m).startsWith("accounts/fireworks/"));
+    const R = [];
+    // 1 frontier baseline
+    R.push({ s: !ok ? "wait" : fr ? "ok" : "no", b: "Frontier-model baseline", q: "Frontier-model baseline required: identify the baseline model and compare both systems on the same evaluation cases.",
+      e: !ok ? "No results yet." : fr ? `Frontier row present: <b>${esc(S.frontier.label)}</b>, ${S.frontier.runs} runs.` : `Only open-model rows so far: ${P.map(p => esc(S[p].label)).join(", ")}. The baseline here is the same open model with full history.`,
+      f: fr ? "Done." : `Run the frontier model with full history on the same test tasks (command line, needs its key):<br><code>${esc(FRONTIER_CMD)}</code><br>Then reload this page.` });
+    // 2 same cases
+    const same = ok && tO ? tO.pairs === S[ours].runs && tO.pairs === S[base].runs : false;
+    R.push({ s: !ok ? "wait" : same ? "ok" : P.length < 2 ? "no" : "part", b: "Same held-out test cases", q: "Compare both systems on the same held-out test cases.",
+      e: ok && tO ? `${tO.pairs} paired tasks between <b>${esc(S[base].label)}</b> and <b>${esc(S[ours].label)}</b>.` : "Needs at least two policies in the same run.",
+      f: same ? "Done." : "Run the baseline and ContextRelay together in one benchmark run." });
+    // 3 separate from tuning
+    R.push({ s: "ok", b: "Evaluation data separate from tuning", q: "Keep evaluation cases separate from data used to train or tune your system.",
+      e: `Test set <b>${ok ? D.test_tasks : 100}</b> tasks (tasks.json) vs dev set of 20 (tasks_dev.json), different seed, zero overlap. No training or tuning on test tasks.`, f: "Keep tuning prompts on tasks_dev.json only." });
+    // 4 100+ examples
+    const n = ok ? D.tasks : 0;
+    R.push({ s: !ok ? "wait" : n >= 100 ? "ok" : n >= 40 ? "part" : "no", b: "100+ varied held-out examples", q: "Aim for 100+ varied held-out examples where feasible.",
+      e: ok ? `<b>${n}</b> distinct test tasks measured, spread over 4 task types.` : "No results yet.",
+      f: n >= 100 ? "Done." : "Run the benchmark with Test tasks = 100 (all)." });
+    // 5 uncertainty + stats
+    const stats = ok && P.length >= 2;
+    R.push({ s: !ok ? "wait" : stats ? "ok" : "no", b: "Uncertainty estimates and statistical tests", q: "Support your claims with uncertainty estimates or appropriate statistical testing.",
+      e: stats ? `95% bootstrap CI on accuracy (ours ${pct(S[ours].accuracy_ci[0])}–${pct(S[ours].accuracy_ci[1])}); exact McNemar vs baseline p = <b>${fmt(tO ? tO.p : null, 3)}</b>.` : "Needs at least two policies.",
+      f: stats ? "Done. Report the CI and p-value with every claim." : "Run two or more policies." });
+    // 6 quality kept for cost/latency claims
+    let qs = "wait", qe = "No results yet.";
+    if (ok && S[ours] && S[base] && ours !== base) {
+      const d = (S[ours].accuracy - S[base].accuracy) * 100, worse = tO && tO.p < .05 && d < 0;
+      qs = worse ? "no" : d >= -5 ? "ok" : "part";
+      qe = `Accuracy ${pct(S[ours].accuracy)} vs ${pct(S[base].accuracy)} (${d >= 0 ? "+" : ""}${fmt(d)} pts); tokens ${fmt(S[base].tokens_per_task / Math.max(1, S[ours].tokens_per_task), 1)}x fewer, cost per correct ${S[ours].cost_per_1000_correct && S[base].cost_per_1000_correct ? fmt(S[base].cost_per_1000_correct / S[ours].cost_per_1000_correct, 1) + "x cheaper" : "n/a"}.`;
+    }
+    R.push({ s: qs, b: "Quality stays useful for cost/latency gains", q: "For cost or latency improvements, demonstrate that quality remains useful.", e: qe,
+      f: qs === "ok" ? "Done." : qs === "no" ? "Accuracy dropped significantly: try the rich summary budget or a stronger model, and report it honestly." : "Run the benchmark." });
+    // 7 advantage over frontier
+    let as = !ok ? "wait" : fr ? "part" : "no", ae = fr ? "" : "Not measurable until the frontier row exists.";
+    if (ok && fr && S[ours]) {
+      const d = (S[ours].accuracy - S.frontier.accuracy) * 100, c = S[ours].cost_per_1000_correct && S.frontier.cost_per_1000_correct ? S.frontier.cost_per_1000_correct / S[ours].cost_per_1000_correct : null;
+      as = d >= -5 && c && c >= 3 ? "ok" : "part";
+      ae = `Ours ${pct(S[ours].accuracy)} vs frontier ${pct(S.frontier.accuracy)} (${d >= 0 ? "+" : ""}${fmt(d)} pts) at ${c ? fmt(c, 1) + "x lower cost per correct answer" : "n/a"}.`;
+    }
+    R.push({ s: as, b: "Reliable advantage over the frontier baseline", q: "A meaningful, reliable advantage over a frontier-model baseline, supported by evidence.", e: ae,
+      f: as === "ok" ? "Done: lead the pitch with this number." : "Needs the frontier row (row 1). Pre-registered bars: within 5 points, cost per correct ≤ 30% of frontier." });
+    // 8 honesty
+    R.push({ s: !ok ? "wait" : "ok", b: "No cherry-picking, failures disclosed", q: "Do not fabricate results, hide material failures, deliberately weaken the baseline, or cherry-pick test cases.",
+      e: ok ? `Every measured task is reported; errors counted (${P.map(p => `${esc(S[p].label)}: ${S[p].errors}`).join(", ")}). Same prompt, tools and checker for all policies.` : "No results yet.",
+      f: "Keep the task-by-task grid and the error counts in the submission." });
+    // 9 fireworks
+    R.push({ s: !ok ? "wait" : fireworks ? "ok" : "no", b: "Uses Fireworks (prize eligibility)", q: "Projects must use Fireworks to be eligible.",
+      e: ok ? `Models: <b>${esc(models.join(", "))}</b>.` : "No results yet.", f: fireworks ? "Done." : "Run the benchmark with your Fireworks model (Settings on the Chat page)." });
+    // 10 mock guard
+    if (ok && D.mock) R.unshift({ s: "no", b: "These are mock results", q: "Mock server numbers only test the pipeline.", e: "Every row below is computed from the offline mock model.", f: "Run the benchmark on Fireworks before using any number." });
+    return R;
+  }
+
+  function draw(D) {
+    const R = rows(D), done = R.filter(r => r.s === "ok").length, total = R.length;
+    const icon = { ok: "✓", no: "✕", part: "!", wait: "…" };
+    $("#crit").innerHTML = `<div class="row head"><span></span><span>Requirement</span><span>Our evidence</span><span>To do</span></div>` +
+      R.map((r, i) => `<div class="row anim ${r.s}" style="--d:${i * 60}ms"><span class="st ${r.s}" aria-label="${r.s}">${icon[r.s]}</span><div class="req"><b>${r.b}</b><q>${esc(r.q)}</q></div><div class="evd">${r.e}</div><div class="fix">${r.f}</div></div>`).join("");
+    $("#cScore").textContent = `${done} / ${total}`; $("#cBar").style.width = (done / total * 100) + "%";
+    const miss = R.filter(r => r.s === "no").map(r => r.b);
+    $("#cNote").textContent = miss.length ? "Missing: " + miss.join(" · ") : "All standards met. Package the evidence for submission.";
+  }
+  let t = null;
+  async function load() {
+    try { const D = await (await fetch("/api/benchmark")).json(); draw(D); clearTimeout(t); if (D.status && D.status.running) t = setTimeout(load, 4000); }
+    catch (e) { $("#cNote").textContent = "Could not reach live_server.py. Is it still running?"; }
+  }
+  document.addEventListener("click", e => { if (e.target && e.target.id === "bxRun") setTimeout(load, 1500); });
+  load();
+})();
+</script>
+
+<script>
+(function () {
+  "use strict";
+  const $ = s => document.querySelector(s);
+  const fmt = (v, d = 0) => v == null || !isFinite(v) ? "–" : Number(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+  const pct = v => v == null ? "–" : fmt(v * 100) + "%";
+  const kfmt = v => v == null ? "–" : v >= 10000 ? fmt(v / 1000, 1) + "k" : fmt(v);
+  const money = v => v == null ? "–" : "$" + fmt(v, v < 1 ? 3 : 2);
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const FALLBACK = {"counts": {"customers": 200, "products": 300, "orders": 2000, "line_items": 4931, "cities": 8, "shared_first_names": 20}, "tool_tokens": {"find_customers": {"args": {"city": "Austin"}, "rows": 25, "tokens": 2053}, "list_orders": {"args": {"customer_id": 8}, "rows": 10, "tokens": 1998}, "get_order": {"args": {"order_id": 1}, "rows": 1, "tokens": 116}, "search_products": {"args": {"category": "kitchen"}, "rows": 60, "tokens": 3390}}, "types": {"most_pending": {"test": 25, "dev": 5, "example": "Among Maya Kim, Maya Berg and Mia Kim, who has the most pending orders? Answer with their full name only.", "answer": "Maya Kim", "kind": "name"}, "spend_compare": {"test": 25, "dev": 5, "example": "Between Jack Haddad and Owen Costa, who spent more in total on delivered orders in March 2026? Answer with their full name only.", "answer": "Owen Costa", "kind": "name"}, "cheaper_in_category": {"test": 25, "dev": 5, "example": "Look at Owen Berg's most recent order and take its most expensive item by unit price. How many products in that item's category cost less than that item? Answer with a number only.", "answer": "56", "kind": "number"}, "busiest_in_city": {"test": 25, "dev": 5, "example": "Of the customers in Seattle whose first name starts with 'F', which one placed the most orders in June 2026? Answer with their email address only.", "answer": "finn.larsen84@example.com", "kind": "email"}}, "test": 100, "dev": 20};
+  const TYPES = {
+    most_pending: ["Most pending orders", "Among three named customers, who has the most pending orders?", "find_customers ×3, list_orders ×3", "Look-alike names; must count one status across three customers' order lists"],
+    spend_compare: ["Spend comparison", "Between two customers, who spent more on delivered orders in a given month?", "find_customers ×2, list_orders ×2", "Must filter by status and month, then sum totals correctly"],
+    cheaper_in_category: ["Cheaper in category", "Take the priciest item in a customer's latest order; how many products in its category cost less?", "find_customers, list_orders, get_order, search_products", "Chains four lookups; the category search returns about 3,400 tokens"],
+    busiest_in_city: ["Busiest in city", "Of a city's customers whose first name starts with a letter, who ordered most in a month?", "find_customers (city), list_orders per match", "Must filter a long customer list, then compare several order counts"],
+  };
+
+  function drawDataset(D) {
+    const c = D.counts;
+    $("#dsFacts").innerHTML = [[c.customers, "customers"], [c.products, "products"], [c.orders.toLocaleString(), "orders"], [c.line_items.toLocaleString(), "order line items"], [c.cities, "cities"], [D.test + " + " + D.dev, "test + dev tasks"]]
+      .map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("");
+    const mx = Math.max(...Object.values(D.tool_tokens).map(t => t.tokens));
+    $("#dsTools").innerHTML = Object.entries(D.tool_tokens).map(([k, t], i) => `<div><span>${k}</span><span class="tr"><i style="width:${t.tokens / mx * 100}%;animation-delay:${i * 90}ms"></i></span><b>${fmt(t.tokens)}</b></div>`).join("");
+    $("#dsTypes").innerHTML = Object.entries(D.types).map(([k, t]) => { const m = TYPES[k] || [k, "", "", ""];
+      return `<tr><td>${m[0]}<small>${t.test} test · ${t.dev} dev</small></td><td>${m[1]}</td><td>${esc(t.example)}<small>correct answer: ${esc(t.answer)}</small></td><td><span style="font:12px var(--f-mono)">${m[2]}</span></td><td>${m[3]}</td></tr>`; }).join("");
+  }
+
+  function drawMatrix(B) {
+    const box = $("#dmBox"), st = B.status || {};
+    const rb = $("#runbox");
+    if (st.running) { $("#runTxt").textContent = `Benchmark running on ${st.model}: ${st.done} of ${st.total} task runs (${(st.policies || []).join(" + ")}), ${st.errors} errors. This page updates automatically.`; $("#runPb").style.width = (st.done / st.total * 100) + "%"; }
+    else if (B.ok) { $("#runTxt").textContent = `Measured: ${B.tasks} held-out test tasks × ${B.policies.length} policies on ${B.models.join(", ")}${B.mock ? " (MOCK, not results)" : ""}. Updated ${B.updated}.`; $("#runPb").style.width = "100%"; }
+    else { $("#runTxt").textContent = "No benchmark has run yet. Use Run benchmark at the bottom of this page."; }
+    if (!B.ok) { box.innerHTML = `<p class="lede">No results yet. The matrix fills in as soon as the first tasks finish.</p>`; return; }
+    const S = B.summary, b = S[B.baseline], o = S[B.ours], t = (B.paired || []).find(x => x.policy === B.ours), fr = B.baseline === "frontier" ? null : (S.frontier || null);
+    if (!b || !o || B.baseline === B.ours) { box.innerHTML = `<p class="lede">Run Full history and ContextRelay together to see the matrix.</p>`; return; }
+    const lower = (bv, ov) => bv && ov ? (bv - ov) / bv : null;
+    const dfr = (fv, ov, dir) => {
+      if (fv == null || ov == null || !fr) return "";
+      let t = "", c = "flat";
+      if (dir === "pts" || dir === "higher") { const d = (ov - fv) * 100; t = `${d >= 0 ? "+" : ""}${fmt(d, 1)} pts`; c = d > 1 ? "good" : d < -1 ? "bad" : "flat"; }
+      else if (dir === "lower") { const r = fv ? (fv - ov) / fv : null; t = r == null ? "" : r >= 0 ? `${fmt(r * 100)}% lower` : `${fmt(-r * 100)}% higher`; c = r > .02 ? "good" : r < -.02 ? "bad" : "flat"; }
+      return t ? `<div style="margin-top:6px;font:11px var(--f-mono);color:var(--ink-3)">vs frontier: <span class="dchip ${c}" style="font-size:11px">${t}</span></div>` : "";
+    };
+    const row = (m, why, crit, bv, ov, fv, f, dir, bar, status) => {
+      let diff = "", cls = "flat", w = 0;
+      if (bv != null && ov != null) {
+        if (dir === "pts") { const d = (ov - bv) * 100; diff = `${d >= 0 ? "+" : ""}${fmt(d, 1)} pts`; cls = d > 1 ? "good" : d < -1 ? "bad" : "flat"; w = Math.min(100, Math.abs(d) * 4); }
+        else if (dir === "lower") { const r = lower(bv, ov); diff = r == null ? "–" : r >= 0 ? `${fmt(r * 100)}% lower · ${fmt(bv / Math.max(1e-9, ov), 1)}x` : `${fmt(-r * 100)}% higher`; cls = r > .02 ? "good" : r < -.02 ? "bad" : "flat"; w = Math.min(100, Math.abs(r || 0) * 100); }
+        else if (dir === "higher") { const d = (ov - bv) * 100; diff = `${d >= 0 ? "+" : ""}${fmt(d, 1)} pts`; cls = d > 1 ? "good" : d < -1 ? "bad" : "flat"; w = Math.min(100, Math.abs(d)); }
+        else { diff = fmt(ov - bv, 2); }
+      }
+      const col = cls === "good" ? "var(--good)" : cls === "bad" ? "var(--bad)" : "var(--ink-3)";
+      return `<tr><td class="m"><b>${m}</b><small>${why}</small></td><td><span class="crit2">${crit}</span></td>${fr ? `<td class="num">${f(fv)}</td>` : ""}<td class="num">${f(bv)}</td><td class="num">${f(ov)}</td><td><span class="dchip ${cls}">${diff ? "vs baseline: " + diff : ""}</span><div class="dbar"><i style="width:${w}%;background:${col}"></i></div>${dfr(fv, ov, dir)}</td><td class="bar2">${bar}</td><td>${status}</td></tr>`;
+    };
+    const P = (ok, txt) => ok == null ? `<span class="pill2 wait">${txt || "pending"}</span>` : ok ? `<span class="pill2 ok">✓ met</span>` : `<span class="pill2 no">✕ not met</span>`;
+    const info = `<span class="pill2 info">disclosed</span>`;
+    const tokX = b.tokens_per_task / Math.max(1, o.tokens_per_task);
+    const accOk = t ? (t.p >= .05 || o.accuracy >= b.accuracy) : null;
+    const g = (title, sub) => `<tr class="grp"><td colspan="${fr ? 8 : 7}">${title} <span>· ${sub}</span></td></tr>`;
+    let h = `<table class="dm"><thead><tr><th>Metric</th><th>Criterion</th>${fr ? `<th class="num">Frontier<br><span style="text-transform:none;letter-spacing:0">${esc(fr.label)}</span></th>` : ""}<th class="num">Baseline<br><span style="text-transform:none;letter-spacing:0">${esc(b.label)}</span></th><th class="num">Ours<br><span style="text-transform:none;letter-spacing:0">${esc(o.label)}</span></th><th>Difference</th><th>Pre-registered bar</th><th>Status</th></tr></thead><tbody>`;
+    h += g("Quality", "does ContextRelay keep the answers right?");
+    h += row("Accuracy", "correct ÷ all tasks, with 95% CI", "Benchmark 40%", b.accuracy, o.accuracy, fr && fr.accuracy, v => pct(v), "pts", "No significant drop (McNemar p ≥ 0.05, or ours higher)", P(accOk));
+    h += row("Paired test", `only ours right ${t ? t.only_this : "–"} · only baseline right ${t ? t.only_baseline : "–"}`, "Benchmark 40%", null, t ? t.p : null, null, v => v == null ? "–" : "p = " + fmt(v, 3), "none", "Exact McNemar on the same tasks", t ? `<span class="pill2 ${t.p >= .05 ? "info" : o.accuracy >= b.accuracy ? "ok" : "no"}">${t.p >= .05 ? "no real gap" : o.accuracy >= b.accuracy ? "ours better" : "ours worse"}</span>` : P(null));
+    h += row("Precision", "correct ÷ answered", "Benchmark 40%", b.precision, o.precision, fr && fr.precision, pct, "pts", "Report", info);
+    h += row("Answer rate", "gave any answer", "Benchmark 40%", b.answer_rate, o.answer_rate, fr && fr.answer_rate, pct, "pts", "Report", info);
+    h += g("Tokens and cache", "is the context actually smaller and cache-friendly?");
+    h += row("Tokens sent / task", "all input tokens over every call", "Benchmark 40%", b.tokens_per_task, o.tokens_per_task, fr && fr.tokens_per_task, kfmt, "lower", "At least 3x fewer", P(tokX >= 3));
+    h += row("Read fresh / task", "input not served from cache: drives cost and latency", "Benchmark 40%", b.fresh_per_task, o.fresh_per_task, fr && fr.fresh_per_task, kfmt, "lower", "Lower than baseline", P(o.fresh_per_task < b.fresh_per_task));
+    h += row("Cached share", "input reused from the provider cache", "Technical 20%", b.cached_share, o.cached_share, fr && fr.cached_share, pct, "higher", "Report (append-only keeps the cache warm)", info);
+    h += row("Peak prompt", "largest single call, mean per task", "Technical 20%", b.peak_prompt, o.peak_prompt, fr && fr.peak_prompt, kfmt, "lower", "Lower than baseline", P(o.peak_prompt < b.peak_prompt));
+    h += g("Speed", "latency the user feels");
+    h += row("TTFT median", "time to first token per call", "Benchmark 40%", b.ttft_p50, o.ttft_p50, fr && fr.ttft_p50, v => fmt(v, 2) + "s", "lower", "Lower than baseline", P(o.ttft_p50 != null && b.ttft_p50 != null ? o.ttft_p50 < b.ttft_p50 : null));
+    h += row("TTFT p95", "slow tail", "Benchmark 40%", b.ttft_p95, o.ttft_p95, fr && fr.ttft_p95, v => fmt(v, 2) + "s", "lower", "Report", info);
+    h += row("Wall clock median", "whole task, question to answer", "Business 25%", b.wall_p50, o.wall_p50, fr && fr.wall_p50, v => fmt(v, 1) + "s", "lower", "Report", info);
+    h += g("Cost", "what a customer would pay");
+    h += row("Cost / 1,000 tasks", "Settings prices, cached tokens at cached rate", "Business 25%", b.cost_per_1000, o.cost_per_1000, fr && fr.cost_per_1000, money, "lower", "Lower than baseline", P(o.cost_per_1000 < b.cost_per_1000));
+    h += row("Cost / 1,000 correct", "the main metric: a cheap wrong answer saves nothing", "Business 25%", b.cost_per_1000_correct, o.cost_per_1000_correct, fr && fr.cost_per_1000_correct, money, "lower", "Lower than baseline", P(o.cost_per_1000_correct != null && b.cost_per_1000_correct != null ? o.cost_per_1000_correct < b.cost_per_1000_correct : null));
+    h += g("Tradeoffs and rigor", "what we disclose");
+    h += row("Model calls / task", "extra steps would add latency", "Technical 20%", b.calls_per_task, o.calls_per_task, fr && fr.calls_per_task, v => fmt(v, 1), "lower", "Disclose", info);
+    h += row("Expand calls / task", "times the summary was not enough", "Technical 20%", b.expands_per_task, o.expands_per_task, fr && fr.expands_per_task, v => fmt(v, 2), "none", "Disclose", info);
+    h += row("Errors", "failed runs, counted as wrong", "Benchmark 40%", b.errors, o.errors, fr && fr.errors, v => fmt(v), "none", "Report all", info);
+    h += row("Tasks measured", "held-out test tasks, same for both", "Benchmark 40%", b.runs, o.runs, fr && fr.runs, v => fmt(v), "none", "100+ where feasible", P(Math.min(b.runs, o.runs) >= 100, Math.min(b.runs, o.runs) < 100 && st.running ? "running" : null));
+    box.innerHTML = h + "</tbody></table>" + `<p style="font-size:12px;color:var(--ink-3);margin:10px 0 0">Bars were written into the README before the run and are not changed after seeing results. <b style='color:var(--ink-2)'>Harness fix, disclosed:</b> the first run capped each model reply at 512 tokens; on the 25 cheaper-in-category tasks GLM-5.3 reasoned past it under both policies and gave empty answers. The cap is now 4,096 for every policy and those 25 tasks were re-run for both; the original run is kept in results_ui_v1_capped/. The frontier-model comparison (also required) appears in the checklist below once the frontier row is run.${B.mock ? " <b style='color:var(--bad)'>These are mock numbers.</b>" : ""}</p>`;
+  }
+
+  let timer = null;
+  async function tick() {
+    try {
+      const B = await (await fetch("/api/benchmark")).json(); drawMatrix(B);
+      clearTimeout(timer); if (B.status && B.status.running) timer = setTimeout(tick, 5000);
+    } catch (e) { $("#runTxt").textContent = "Could not reach live_server.py."; }
+  }
+  (async () => {
+    let D = FALLBACK;
+    try { const r = await fetch("/api/dataset"); if (r.ok) D = await r.json(); } catch (e) {}
+    drawDataset(D);
+  })();
+  document.addEventListener("click", e => { if (e.target && e.target.id === "bxRun") setTimeout(tick, 1500); });
+  tick();
+})();
+</script>
+</body>
+</html>

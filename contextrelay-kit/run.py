@@ -16,14 +16,15 @@ from concurrent.futures import ThreadPoolExecutor
 from openai import OpenAI
 
 from agent import run_task
-from policies import POLICIES
+from policies import CORE_POLICIES, POLICIES
 from tools import Shop
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", required=True)
 ap.add_argument("--base-url", default="https://api.fireworks.ai/inference/v1")
 ap.add_argument("--api-key-env", default="FIREWORKS_API_KEY")
-ap.add_argument("--policies", nargs="+", default=list(POLICIES))
+ap.add_argument("--policies", nargs="+", default=CORE_POLICIES,
+                help=f"any of {list(POLICIES)}; fork_join / fork_join_sim are the fork-join extension")
 ap.add_argument("--tasks", default="tasks.json", help="tasks.json = held-out test set; tasks_dev.json = tuning only")
 ap.add_argument("--limit", type=int, default=None, help="run only the first N tasks (smoke tests)")
 ap.add_argument("--concurrency", type=int, default=4)

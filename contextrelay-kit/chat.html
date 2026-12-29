@@ -1,0 +1,1083 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ContextRelay Conversation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a chat with two agents. Each side = [architecture flow | usage] over the conversation transcript.
+   One composer at the bottom sends the same message to both; follow-ups continue the same conversation.
+   Below: verdict, race bars, call matrix, per-call chart. */
+:root {
+  color-scheme: dark;
+  --bg: #101218; --panel: #171a22; --panel-2: #1f232d; --rule: #2b303c;
+  --ink: #ecebe6; --ink-2: #b6b9c6; --ink-3: #868a9c;
+  --s-full: #3987e5; --s-truncate: #d95926; --s-relay_rewrite: #199e70; --s-relay_append: #c98500;
+  --s-fork_join: #9085e9; --s-fork_join_sim: #3fa05a; --s-frontier: #d55181;
+  --cached: #2fbf86; --fresh: #ff7a52; --edited: #ff4d6d; --saved: #2fbf86;
+  --good: #46b06a; --bad: #e66767; --glow: rgba(201,133,0,.16); --hatch: rgba(236,235,230,.07);
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f2f3f6; --panel: #ffffff; --panel-2: #e9ebf0; --rule: #d5d8e0; --ink: #14161c; --ink-2: #474b59; --ink-3: #686c7c;
+    --s-full: #2a78d6; --s-truncate: #eb6834; --s-relay_rewrite: #1baf7a; --s-relay_append: #d99400;
+    --s-fork_join: #6250d6; --s-fork_join_sim: #1f8a3c; --s-frontier: #e87ba4;
+    --cached: #12996a; --fresh: #e8582e; --edited: #d6264a; --saved: #12996a;
+    --good: #1f7a3d; --bad: #c4302b; --glow: rgba(237,161,0,.14); --hatch: rgba(20,22,28,.06);
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f2f3f6; --panel: #ffffff; --panel-2: #e9ebf0; --rule: #d5d8e0; --ink: #14161c; --ink-2: #474b59; --ink-3: #686c7c;
+  --s-full: #2a78d6; --s-truncate: #eb6834; --s-relay_rewrite: #1baf7a; --s-relay_append: #d99400;
+  --s-fork_join: #6250d6; --s-fork_join_sim: #1f8a3c; --s-frontier: #e87ba4;
+  --cached: #12996a; --fresh: #e8582e; --edited: #d6264a; --saved: #12996a;
+  --good: #1f7a3d; --bad: #c4302b; --glow: rgba(237,161,0,.14); --hatch: rgba(20,22,28,.06);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 0; }
+.wrap { max-width: 1520px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; padding-block: 0 24px; }
+h1, h2, h3 { font-family: var(--f-display); margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+h2 { font-size: 21px; } h3 { font-size: 15px; }
+.mono, .num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.eyebrow { font: 600 11px/1.2 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.muted { color: var(--ink-2); } .faint { color: var(--ink-3); }
+button, select, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--s-relay_append); outline-offset: 2px; }
+.btn { border: 1px solid var(--rule); background: var(--panel-2); border-radius: 10px; padding: 9px 16px; cursor: pointer; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.btn:hover { border-color: var(--ink-3); }
+.btn.primary { background: var(--s-relay_append); border-color: transparent; color: #14161c; }
+.btn.small { padding: 7px 12px; font-size: 13px; }
+.btn:disabled { opacity: .5; cursor: default; }
+select { background: var(--panel-2); border: 1px solid var(--rule); border-radius: 8px; padding: 6px 9px; color: var(--ink); font-size: 13px; max-width: 100%; }
+
+.top { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; padding-block: 16px 0; }
+.brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mark { width: 28px; height: 28px; border-radius: 8px; background: conic-gradient(from 200deg, var(--s-full), var(--s-relay_append), var(--s-full)); position: relative; }
+.mark::after { content: ""; position: absolute; inset: 7px; border-radius: 4px; background: var(--bg); }
+.brand b { font: 800 20px var(--f-display); }
+.pagetabs { display: flex; gap: 4px; padding: 3px; margin-left: 6px; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; }
+.pagetabs a { padding: 5px 11px; border-radius: 7px; color: var(--ink-2); text-decoration: none; font-weight: 600; font-size: 13px; }
+.pagetabs a.on { background: var(--panel-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: 500 12px/1 var(--f-mono); padding: 7px 10px; border: 1px solid var(--rule); border-radius: 999px; color: var(--ink-2); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.chip strong { color: var(--ink); font-weight: 600; }
+.chip.mock { border-style: dashed; color: var(--ink); background: repeating-linear-gradient(135deg, var(--hatch) 0 6px, transparent 6px 12px); }
+.chip.live { border-color: var(--good); color: var(--good); }
+.chip.warn { border-color: var(--bad); color: var(--bad); }
+
+.settings { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 16px; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px 18px; align-items: end; }
+.settings h2 { grid-column: 1 / -1; font-size: 18px; }
+.settings .field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink-3); min-width: 0; }
+.settings input[type=password], .settings input[type=text], .settings input[type=number], .settings select { background: var(--panel-2); border: 1px solid var(--rule); border-radius: 8px; padding: 9px 11px; font: 14px var(--f-mono); color: var(--ink); width: 100%; min-width: 0; }
+.settings .keyrow2 { display: flex; gap: 8px; }
+.settings .prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.settings .row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.settings .saved { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 18px; font: 13px var(--f-mono); color: var(--ink-2); padding: 10px 12px; background: var(--panel-2); border-radius: 8px; }
+.settings .saved b { color: var(--ink); }
+.status { font: 13px var(--f-mono); } .status.ok { color: var(--good); } .status.bad { color: var(--bad); }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 10px 14px; background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; font-size: 13px; color: var(--ink-3); }
+.toolbar label { display: inline-flex; gap: 8px; align-items: center; }
+.toolbar .sep { width: 1px; align-self: stretch; background: var(--rule); }
+.badge { font: 700 11px/1 var(--f-mono); letter-spacing: .1em; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--good); color: var(--good); }
+.badge.replay { border-color: var(--s-relay_append); color: var(--s-relay_append); animation: blink 1.4s infinite; }
+.convo { font: 600 12px var(--f-mono); color: var(--ink-2); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 12.5px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sq { width: 13px; height: 13px; border-radius: 3px; display: inline-block; flex: none; }
+
+.arena { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.lane { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.lane.ours { box-shadow: 0 0 0 1px color-mix(in srgb, var(--s-relay_append) 40%, transparent); }
+.lanehead { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+.lanehead .who { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.lanehead h2 { font-size: 19px; }
+.lanehead .model { font: 11px var(--f-mono); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40ch; }
+.dot { width: 11px; height: 11px; border-radius: 50%; flex: none; display: inline-block; }
+.pill { display: inline-flex; gap: 6px; align-items: center; font: 600 11px/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; padding: 6px 9px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; color: var(--ink-3); }
+.pill.run { color: var(--s-relay_append); }
+.pill.run::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: blink 1s infinite; }
+.pill.pass { color: var(--good); } .pill.fail, .pill.err { color: var(--bad); } .pill.done { color: var(--ink-2); }
+@keyframes blink { 50% { opacity: .25; } }
+
+.lanebody { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); border-bottom: 1px solid var(--rule); }
+.part { padding: 12px 14px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.part + .part { border-left: 1px solid var(--rule); }
+.part .eyebrow { display: flex; justify-content: space-between; gap: 8px; }
+svg.arch { width: 100%; height: auto; display: block; overflow: visible; }
+.arch .edge { fill: none; stroke: var(--rule); stroke-width: 2; transition: stroke .3s, stroke-width .3s; }
+.arch .edge.hot { stroke-width: 3; }
+.arch .elab { font: 9.5px var(--f-mono); fill: var(--ink-3); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+.arch .node rect { fill: var(--panel-2); stroke: var(--rule); stroke-width: 1.5; transition: stroke .25s, fill .25s; }
+.arch .node .t { font: 700 12px var(--f-display); fill: var(--ink); }
+.arch .node .s { font: 9.5px var(--f-mono); fill: var(--ink-3); }
+.arch .node.on rect { stroke: var(--s-relay_append); stroke-width: 2.5; fill: color-mix(in srgb, var(--s-relay_append) 14%, var(--panel-2)); }
+.arch .node.think rect { animation: think 1s ease-in-out infinite; }
+@keyframes think { 50% { stroke: var(--s-relay_append); stroke-width: 3; } }
+.arch .node.ours rect { stroke: color-mix(in srgb, var(--s-relay_append) 60%, var(--rule)); }
+.arch .node.bad rect { stroke: var(--edited); stroke-width: 2.5; }
+.arch circle.pkt { pointer-events: none; }
+
+.usage { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.ctxbar { position: relative; height: 232px; border-radius: 8px; background: repeating-linear-gradient(0deg, var(--panel-2) 0 1px, transparent 1px 23.2px); border: 1px solid var(--rule); display: flex; flex-direction: column-reverse; overflow: hidden; }
+.seg { width: 100%; transition: height .55s cubic-bezier(.2,.8,.2,1); border-top: 1px solid var(--bg); position: relative; flex: none; }
+.seg.newseg { animation: segin .7s cubic-bezier(.2,.8,.2,1); }
+@keyframes segin { from { filter: brightness(1.8); } }
+.seg span { position: absolute; left: 6px; right: 4px; top: 50%; transform: translateY(-50%); font: 600 9px/1.1 var(--f-mono); color: #101218; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cacheline { position: absolute; left: -2px; right: -2px; height: 0; border-top: 2px dashed var(--ink); transition: bottom .55s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+.ctxcap { font: 10px var(--f-mono); color: var(--ink-3); text-align: center; margin-top: 4px; }
+.meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-content: start; }
+.meter { background: var(--panel-2); border-radius: 8px; padding: 7px 9px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.meter .eyebrow { font-size: 9.5px; letter-spacing: .07em; }
+.meter .num { font-size: 18px; font-weight: 600; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; display: inline-block; transform-origin: left center; }
+.meter .bar { height: 5px; border-radius: 3px; background: var(--fresh); overflow: hidden; margin-top: 3px; }
+.meter .bar i { display: block; height: 100%; background: var(--cached); transition: width .5s; }
+.num.bump { animation: bump .7s cubic-bezier(.2,.8,.2,1); }
+@keyframes bump { 0% { color: var(--s-relay_append); transform: scale(1.12); } 100% { transform: none; } }
+
+.caption { padding: 9px 14px; font-size: 13.5px; color: var(--ink); background: var(--panel-2); min-height: 40px; border-bottom: 1px solid var(--rule); }
+.caption b { color: var(--s-relay_append); }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 9px 14px; list-style: none; margin: 0; border-bottom: 1px solid var(--rule); }
+.steps li { font-size: 11.5px; line-height: 1.3; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--rule); color: var(--ink-3); transition: all .25s; }
+.steps li b { display: block; font: 600 10px var(--f-mono); letter-spacing: .08em; color: var(--ink-3); margin-bottom: 2px; }
+.steps li.on { border-color: var(--s-relay_append); color: var(--ink); background: var(--glow); transform: translateY(-2px); }
+.steps li.on b { color: var(--s-relay_append); }
+.steps li.warn.on { border-color: var(--edited); background: color-mix(in srgb, var(--edited) 14%, transparent); }
+.steps li.warn.on b { color: var(--edited); }
+
+.chat { padding: 14px; display: flex; flex-direction: column; gap: 8px; height: 520px; overflow-y: auto; background: color-mix(in srgb, var(--bg) 40%, var(--panel)); }
+.chat .empty { color: var(--ink-3); font-size: 13px; margin: auto; text-align: center; max-width: 40ch; }
+.b { max-width: 92%; border-radius: 12px; padding: 9px 12px; font-size: 13.5px; animation: rise .4s cubic-bezier(.2,.8,.2,1) both; min-width: 0; }
+.b.you { align-self: flex-end; background: color-mix(in srgb, var(--s-relay_append) 22%, var(--panel-2)); border: 1px solid color-mix(in srgb, var(--s-relay_append) 45%, transparent); border-bottom-right-radius: 4px; }
+.b.you .who { font: 600 10px var(--f-mono); letter-spacing: .08em; color: var(--ink-3); text-transform: uppercase; display: block; margin-bottom: 2px; }
+.b.step { align-self: flex-start; background: var(--panel-2); font: 12px/1.45 var(--f-mono); color: var(--ink-2); border-bottom-left-radius: 4px; word-break: break-word; }
+.b.step b { color: var(--ink); font-weight: 600; }
+.b.uline { align-self: flex-start; background: transparent; padding: 0 4px; font: 10.5px var(--f-mono); color: var(--ink-3); }
+.b.uline .c { color: var(--cached); } .b.uline .f { color: var(--fresh); }
+.b.tool { align-self: flex-start; width: 92%; border: 1px solid var(--rule); background: var(--panel); border-bottom-left-radius: 4px; padding: 0; }
+.b.tool summary { list-style: none; cursor: pointer; padding: 8px 12px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font: 11.5px var(--f-mono); color: var(--ink-2); }
+.b.tool summary::-webkit-details-marker { display: none; }
+.b.tool summary b { color: var(--ink); }
+.b.tool .size { height: 4px; margin: 0 12px 8px; border-radius: 2px; background: var(--panel-2); overflow: hidden; }
+.b.tool .size i { display: block; height: 100%; }
+.b.tool pre { margin: 0; padding: 0 12px 10px; font: 11px/1.5 var(--f-mono); white-space: pre-wrap; word-break: break-all; color: var(--ink-2); max-height: 220px; overflow: auto; }
+.b.edit { align-self: stretch; max-width: 100%; border: 1px solid var(--edited); color: var(--edited); font: 12px var(--f-mono); background: color-mix(in srgb, var(--edited) 8%, transparent); }
+.b.fork { align-self: flex-start; width: 92%; border: 1px solid var(--s-fork_join); background: color-mix(in srgb, var(--s-fork_join) 8%, var(--panel)); border-bottom-left-radius: 4px; }
+.b.fork .rows { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+.b.fork .br { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; font: 11.5px var(--f-mono); padding: 5px 8px; border-radius: 6px; background: var(--panel-2); }
+.b.fork .br .q { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b.fork .br .a { color: var(--ink); font-weight: 600; text-align: right; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b.fork .br.run .a { color: var(--s-relay_append); }
+.b.fork .br.ok .a { color: var(--good); }
+.b.answer { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--rule); border-bottom-left-radius: 4px; font-size: 15px; }
+.b.answer .meta { font: 10.5px var(--f-mono); color: var(--ink-3); display: block; margin-top: 4px; }
+.b.err { align-self: stretch; max-width: 100%; border: 1px solid var(--bad); font: 12px var(--f-mono); color: var(--bad); }
+.ref { color: var(--ink); background: var(--glow); border-radius: 4px; padding: 0 3px; font-weight: 600; }
+.vpill { display: inline-flex; font: 600 10px/1 var(--f-mono); letter-spacing: .06em; padding: 4px 7px; border-radius: 999px; border: 1px solid currentColor; margin-left: 6px; vertical-align: middle; }
+.vpill.pass { color: var(--good); } .vpill.fail { color: var(--bad); }
+@keyframes rise { from { opacity: .001; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.composer { position: sticky; bottom: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(8px); padding-block: 10px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--rule); }
+.composer form { max-width: 1520px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 10px; }
+.composer textarea { width: 100%; min-height: 48px; max-height: 160px; resize: vertical; background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px; font-size: 15px; line-height: 1.4; }
+.composer .acts { display: flex; gap: 8px; align-items: stretch; }
+.composer .opts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 12px; color: var(--ink-3); }
+.composer .opts label { display: inline-flex; gap: 8px; align-items: center; }
+.goldline { font: 12px var(--f-mono); color: var(--ink-3); }
+
+.verdict { padding: 16px; border-radius: 14px; border: 1px solid var(--s-relay_append); background: var(--glow); display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: baseline; }
+.verdict .big { font: 800 32px/1 var(--f-display); letter-spacing: -.02em; }
+.verdict p { margin: 0; color: var(--ink-2); max-width: 78ch; }
+.verdict .stat { display: flex; flex-direction: column; }
+
+.improve, .matrix, .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.head { display: flex; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; align-items: end; }
+.head p { max-width: 70ch; margin: 0; font-size: 13px; }
+.race { display: flex; flex-direction: column; gap: 14px; }
+.rrow, .overall { display: grid; grid-template-columns: 150px minmax(0, 1fr) 130px; gap: 6px 16px; align-items: center; }
+.rname { font-weight: 600; font-size: 14px; }
+.rname small { display: block; font: 400 11px var(--f-mono); color: var(--ink-3); }
+.rbars { display: flex; flex-direction: column; gap: 6px; }
+.rbar { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; align-items: center; font: 12px var(--f-mono); color: var(--ink-2); }
+.rbar > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rtrack { position: relative; height: 18px; background: var(--panel-2); border-radius: 0 5px 5px 0; }
+.rtrack i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 0 5px 5px 0; transition: width .6s cubic-bezier(.2,.8,.2,1), left .6s cubic-bezier(.2,.8,.2,1); }
+.rtrack i.savedseg { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--saved) 60%, transparent) 0 5px, color-mix(in srgb, var(--saved) 22%, transparent) 5px 10px); outline: 1px dashed var(--saved); outline-offset: -1px; }
+.rtrack span { position: absolute; top: 50%; transform: translateY(-50%); font: 600 12px var(--f-mono); color: var(--ink); white-space: nowrap; transition: left .6s cubic-bezier(.2,.8,.2,1); padding-left: 8px; }
+.rdelta { font: 800 24px/1 var(--f-display); text-align: right; }
+.rdelta small { display: block; font: 500 11px var(--f-mono); color: var(--ink-3); margin-top: 3px; }
+.rdelta.good { color: var(--saved); } .rdelta.bad { color: var(--bad); } .rdelta.flat { color: var(--ink-3); }
+.overall { padding-top: 12px; border-top: 1px solid var(--rule); }
+.overall .meterx { height: 26px; border-radius: 13px; background: var(--panel-2); position: relative; overflow: hidden; }
+.overall .meterx i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 13px; background: linear-gradient(90deg, var(--fresh), var(--s-relay_append) 45%, var(--saved)); transition: width .8s cubic-bezier(.2,.8,.2,1); }
+.overall .meterx em { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 12px var(--f-mono); font-style: normal; color: var(--ink); text-shadow: 0 1px 2px var(--bg); }
+
+.mxgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.mxlane { min-width: 0; overflow: auto; max-height: 440px; }
+.mxlane h3 { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.mx { border-collapse: separate; border-spacing: 3px; width: 100%; min-width: 480px; font: 12px var(--f-mono); font-variant-numeric: tabular-nums; }
+.mx th { font: 600 10px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); text-align: right; padding: 4px 8px; position: sticky; top: 0; background: var(--panel); }
+.mx th:first-child, .mx td:first-child { text-align: left; }
+.mx td { text-align: right; padding: 6px 8px; border-radius: 6px; color: var(--ink); background: var(--panel-2); }
+.mx td:first-child { background: transparent; color: var(--ink-3); white-space: nowrap; }
+.mx tr.branch td:first-child { color: var(--s-fork_join); padding-left: 16px; }
+.mx tr.in td { animation: cellin .55s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0ms); }
+.mx tr.total td { font-weight: 600; outline: 1px solid var(--rule); }
+.mx tr.sep td { background: transparent; color: var(--ink-3); font-size: 10.5px; padding-top: 10px; }
+.mx .empty td { color: var(--ink-3); background: transparent; text-align: left; }
+@keyframes cellin { from { opacity: .001; transform: translateY(6px) scale(.92); } to { opacity: 1; transform: none; } }
+
+.bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.keyrow { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-2); }
+.keyrow span { display: inline-flex; gap: 6px; align-items: center; }
+.sw { width: 14px; height: 0; border-top: 2px solid; display: inline-block; }
+.sw.dash { border-top-style: dashed; }
+svg.lc { width: 100%; height: auto; display: block; overflow: visible; }
+svg.lc text { fill: var(--ink-3); font: 10.5px var(--f-mono); }
+svg.lc .gridl { stroke: var(--rule); }
+.how { font-size: 13px; color: var(--ink-2); }
+.how ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+
+@media (max-width: 1180px) { .lanebody { grid-template-columns: 1fr; } .part + .part { border-left: 0; border-top: 1px solid var(--rule); } }
+@media (max-width: 1000px) { .bottom, .mxgrid { grid-template-columns: 1fr; } .settings { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .arena { grid-template-columns: 1fr; }
+  .composer form { grid-template-columns: 1fr; }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rrow, .overall { grid-template-columns: 1fr; }
+  .rdelta { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+<style id="cr-theme">
+/* Brand theme: forest green #06110C page, charcoal black #171717 surfaces, crimson red #A31C1B accent.
+   Crimson is lifted to #D9423F where it is text or a thin line, so it stays readable on charcoal.
+   Selector :root:not(#cr-x) outranks the pages' own light/dark token blocks. */
+:root:not(#cr-x) {
+  color-scheme: dark;
+  --forest: #06110C; --charcoal: #171717; --crimson: #A31C1B; --crimson-ink: #D9423F;
+  --bg: #06110C; --panel: #171717; --panel-2: #212121; --rule: #2e2e2e;
+  --ink: #EDEBE6; --ink-2: #B9BBB5; --ink-3: #868B86;
+  --s-relay_append: #D9423F; --s-full: #4A8FE0; --s-truncate: #E08A3C; --s-relay_rewrite: #2FA37A;
+  --s-fork_join: #9C8CF0; --s-fork_join_sim: #47A866; --s-frontier: #D86BB0;
+  --cached: #2FBF86; --fresh: #F0A04B; --edited: #FF5FA2; --bad: #FF5FA2; --good: #4CC07A; --saved: #2FBF86; --warn: #E0A53A;
+  --glow: rgba(163, 28, 27, .20); --hatch: rgba(237, 235, 230, .06);
+}
+body { background: var(--forest) !important; }
+.btn.primary { background: var(--crimson) !important; color: #FFF5F2 !important; border-color: transparent !important; }
+.btn.primary:hover { background: #B8231F !important; }
+.mark { background: conic-gradient(from 200deg, var(--crimson), #E8635E, var(--crimson)) !important; }
+.mark::after { background: var(--forest) !important; }
+.lane.ours { box-shadow: 0 0 0 1px color-mix(in srgb, var(--crimson) 70%, transparent) !important; }
+/* architecture page: its stage and overlays used fixed navy tints */
+.stage { background: radial-gradient(120% 90% at 45% 35%, #0D1F16 0%, var(--forest) 70%) !important; }
+.hud, .card, .lbl { background-color: rgba(23, 23, 23, .86) !important; }
+.endcap { background: rgba(6, 17, 12, .6) !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><span><b>ContextRelay</b><span class="crsub" style="display:block;font:600 10.5px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;margin-top:2px"><span style="color:#F0A04B">Context Minimization</span> <span style="color:#868B86">·</span> <span style="color:#D9423F">Contamination Shield</span> <span style="color:#868B86">·</span> <span style="color:#9C8CF0">Context Branching</span></span></span>
+      <nav class="pagetabs" aria-label="Pages"><a href="/">Live</a><a class="on" href="/chat" aria-current="page">Chat</a><a href="/architecture">Architecture</a><a href="/eval">Evaluation</a></nav></div>
+    <div class="chips" id="chips"><span class="chip">Connecting to the local server…</span></div>
+    <button class="btn small" id="setBtn" type="button" aria-expanded="false" aria-controls="settings">Settings</button>
+  </header>
+
+  <section class="settings" id="settings" hidden aria-label="Connection settings">
+    <h2>Fireworks connection</h2>
+    <div class="saved" id="savedNow"></div>
+    <label class="field" for="fwKey">API key · leave empty to keep the saved key
+      <span class="keyrow2"><input type="password" id="fwKey" autocomplete="off" spellcheck="false" placeholder="fw_..."><button class="btn small" type="button" id="showKey">Show</button></span>
+    </label>
+    <div class="field"><label for="fwModel">Model id · must support tool calling</label>
+      <span class="keyrow2"><input type="text" id="fwModel" list="modelOpts" spellcheck="false" placeholder="accounts/fireworks/models/..."><button class="btn small" type="button" id="findModels">Find models</button></span>
+      <datalist id="modelOpts"></datalist>
+      <select id="modelList" hidden aria-label="Tool-calling serverless models on Fireworks"></select>
+    </div>
+    <div class="field"><span>Prices, $ per 1M tokens: input · cached input · output</span>
+      <span class="prices"><input type="number" id="pIn" step="0.01" min="0" aria-label="Input price"><input type="number" id="pCached" step="0.01" min="0" aria-label="Cached input price"><input type="number" id="pOut" step="0.01" min="0" aria-label="Output price"></span>
+    </div>
+    <div class="row">
+      <label for="remember" style="display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--ink-2)"><input type="checkbox" id="remember"> Remember on this computer (saved to contextrelay-kit/.env, git-ignored)</label>
+    </div>
+    <div class="row">
+      <button class="btn primary" type="button" id="saveSet">Save and test</button>
+      <button class="btn small" type="button" id="useMock">Use mock model</button>
+      <button class="btn small" type="button" id="forgetKey">Forget key</button>
+      <span class="status" id="setStatus" role="status"></span>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <span class="badge" id="modeBadge">LIVE</span>
+    <span class="convo" id="convoInfo">New conversation</span>
+    <button class="btn small" id="newConvo" type="button">New conversation</button>
+    <span class="sep" aria-hidden="true"></span>
+    <label for="leftPol">Left <select id="leftPol"></select></label>
+    <label for="rightPol">Right <select id="rightPol"></select></label>
+    <span class="sep" aria-hidden="true"></span>
+    <label for="runsSel">Replay <select id="runsSel"><option value="">No conversations recorded yet</option></select></label>
+    <button class="btn small" id="replayBtn" type="button" disabled>▶ Replay</button>
+    <label for="speedSel">Speed <select id="speedSel"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option></select></label>
+  </div>
+
+  <div class="legend" aria-label="Colors">
+    <span><i class="sq" style="background:var(--cached)"></i>Reused from cache (cheap, fast)</span>
+    <span><i class="sq" style="background:var(--fresh)"></i>Read fresh (full price)</span>
+    <span><i class="sq" style="box-shadow:inset 0 0 0 2px var(--edited)"></i>Edited later (breaks the cache)</span>
+    <span><i class="sq" style="background:var(--s-relay_append)"></i>ContextRelay / ref store</span>
+    <span><i class="sq" style="background:var(--s-fork_join)"></i>Fork-join branches</span>
+    <span class="faint">Moving dots = data flowing between parts · dashed line on the context bar = where the cache stops</span>
+  </div>
+
+  <div class="arena">
+    <section class="lane" id="lane-left" aria-label="Left agent"></section>
+    <section class="lane ours" id="lane-right" aria-label="Right agent"></section>
+  </div>
+
+  <div class="verdict" id="verdict" hidden></div>
+
+  <section class="improve" aria-labelledby="h-imp">
+    <div class="head">
+      <div><div class="eyebrow">Whole conversation so far</div><h2 id="h-imp">How much the right side improved</h2></div>
+      <div class="keyrow" id="raceKey"></div>
+    </div>
+    <div class="race" id="race"></div>
+    <div class="overall">
+      <div class="rname">Overall<small>mean of the % saved above</small></div>
+      <div class="meterx"><i id="overallBar" style="width:0"></i><em id="overallTxt">waiting for a message</em></div>
+      <div class="rdelta flat" id="overallNum">–</div>
+    </div>
+  </section>
+
+  <section class="matrix" aria-labelledby="h-mx">
+    <div class="head">
+      <div><div class="eyebrow">Call by call · both sides</div><h2 id="h-mx">Usage matrix</h2></div>
+      <p class="muted">One row per model call, grouped by your message, filled in as each call finishes. Branch calls are indented. Darker cells mean bigger numbers, on the same scale for both sides.</p>
+    </div>
+    <div class="mxgrid"><div class="mxlane" id="mxL"></div><div class="mxlane" id="mxR"></div></div>
+  </section>
+
+  <div class="bottom">
+    <div class="panel">
+      <h3>Input tokens per model call, across the conversation</h3>
+      <div class="keyrow" id="lineKey"></div>
+      <svg class="lc" id="lineChart" viewBox="0 0 420 240"></svg>
+    </div>
+    <div class="panel how">
+      <h3>What is happening behind the scenes</h3>
+      <ol>
+        <li>Every model call resends the <b>whole conversation</b>: system, tools, every message you sent and every earlier tool result.</li>
+        <li>The provider caches the start of the prompt. If nothing earlier changed, those tokens are <b style="color:var(--cached)">reused</b>; only new tokens are <b style="color:var(--fresh)">read fresh</b>.</li>
+        <li><b>Full history</b> appends every raw JSON result, so the context grows fast and follow-up messages carry all of it.</li>
+        <li><b>Truncate / relay-rewrite</b> edit older messages, so everything after the edit is read fresh again.</li>
+        <li><b>ContextRelay</b> puts raw JSON in the ref store and appends a short summary with a pointer, once. <span class="mono">expand(ref)</span> pulls exact rows back.</li>
+        <li><b>Fork-join</b> sends independent sub-questions to short branches that start from the cached trunk, read the data, and return one line each. Raw data never reaches the trunk.</li>
+      </ol>
+      <p class="faint" style="margin:0;font-size:12px">Context-bar block sizes are estimated from message length (about 4 characters per token). The bar total, the cache line and every number come from the provider's usage report.</p>
+    </div>
+  </div>
+</div>
+
+<div class="composer">
+  <form id="composer">
+    <label for="prompt" class="eyebrow" style="grid-column:1/-1">Message both agents · follow-ups continue the same conversation</label>
+    <textarea id="prompt" placeholder="Ask about customers, orders, products… then ask a follow-up. Ctrl+Enter to send."></textarea>
+    <div class="acts">
+      <button class="btn primary" id="runBtn" type="submit">Send to both</button>
+      <button class="btn" id="stopBtn" type="button" disabled>Stop</button>
+    </div>
+    <div class="opts">
+      <label for="sample">Load a task <select id="sample"><option value="">Custom message (not graded)</option></select></label>
+      <span class="goldline" id="goldline"></span>
+    </div>
+  </form>
+</div>
+
+<script>
+(function () {
+"use strict";
+const $ = s => document.querySelector(s);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = (v, d = 0) => v == null || !isFinite(v) ? "–" : Number(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
+const kfmt = v => v == null ? "–" : v >= 10000 ? fmt(v / 1000, 1) + "k" : fmt(v);
+const money = v => v == null ? "–" : v < 0.01 ? "$" + fmt(v, 5) : "$" + fmt(v, 4);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const LABEL = { full: "Full history", truncate: "Truncate", relay_rewrite: "Relay-rewrite", relay_append: "ContextRelay",
+  fork_join: "ContextRelay + fork-join", fork_join_sim: "Fork-join (simultaneous)" };
+const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const TOK = chars => Math.round((chars || 0) / 4) + 20;
+const SHORT = { find_customers: "customers", list_orders: "orders", get_order: "order", search_products: "products" };
+const short = n => SHORT[n] || n;
+const isFork = p => !!p && p.startsWith("fork_join");
+const isRelay = p => p === "relay_append" || isFork(p);
+let CFG = null, es = null, PEAK = 1500, INSTANT = false;
+const later = (fn, ms) => INSTANT ? fn() : setTimeout(fn, ms);
+const SAVE_KEY = "cr-chat-current";
+const NS = "http://www.w3.org/2000/svg";
+
+function tween(el, to, f) {
+  const from = el.dataset.v == null ? 0 : +el.dataset.v;
+  el.dataset.v = to;
+  if (reduce || INSTANT || from === to) { el.textContent = f(to); return; }
+  if (to > from) { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
+  const t0 = performance.now(), dur = 650;
+  const step = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    if (+el.dataset.v !== to) return; el.textContent = f(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
+const STEPS = {
+  full:          [["Read", "Model reads the whole conversation"], ["Call", "Model calls a shop tool"], ["Result", "Raw JSON comes back"], ["Append", "All of it joins the conversation"]],
+  truncate:      [["Read", "Model reads the whole conversation"], ["Call", "Model calls a shop tool"], ["Append", "Raw JSON added"], ["Edit", "Older results cut: cache breaks", "warn"]],
+  relay_rewrite: [["Read", "Model reads the whole conversation"], ["Call", "Model calls a shop tool"], ["Append", "Raw JSON added for now"], ["Edit", "Swapped for a summary: cache breaks", "warn"]],
+  relay_append:  [["Read", "Model reads the conversation"], ["Call", "Model calls a shop tool"], ["Store", "Raw JSON saved in the ref store"], ["Append", "Short summary + pointer, never edited"]],
+  fork_join:     [["Read", "Model reads the small trunk"], ["Fork", "Sub-questions go to branches"], ["Branches", "Each reads data from the cached trunk"], ["Join", "Only one-line answers join the trunk"]],
+};
+STEPS.fork_join_sim = STEPS.fork_join;
+
+/* ---------------- architecture flow (2D, animated) ---------------- */
+const NODES = {
+  user:    { x: 12,  y: 14,  w: 92,  h: 40, t: "You" },
+  branch:  { x: 150, y: 14,  w: 106, h: 40, t: "Branches" },
+  model:   { x: 300, y: 14,  w: 108, h: 46, t: "Model" },
+  agent:   { x: 150, y: 104, w: 106, h: 44, t: "Agent loop" },
+  ctx:     { x: 12,  y: 196, w: 112, h: 52, t: "Context" },
+  relay:   { x: 150, y: 200, w: 106, h: 42, t: "ContextRelay" },
+  shop:    { x: 300, y: 196, w: 108, h: 46, t: "Shop tools" },
+  store:   { x: 150, y: 270, w: 106, h: 40, t: "Ref store" },
+};
+const P = (n, side) => { const b = NODES[n]; return side === "t" ? [b.x + b.w / 2, b.y] : side === "b" ? [b.x + b.w / 2, b.y + b.h] : side === "l" ? [b.x, b.y + b.h / 2] : [b.x + b.w, b.y + b.h / 2]; };
+const C = (a, b, c1, c2) => `M${a[0]},${a[1]} C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${b[0]},${b[1]}`;
+const EDGES = {
+  ask:     { d: () => C(P("user", "b"), P("agent", "l"), [58, 120], [100, 126]), l: "message" },
+  send:    { d: () => C(P("ctx", "t"), P("model", "l"), [68, 110], [230, 34]), l: "prompt", lx: 116, ly: 92 },
+  call:    { d: () => C(P("model", "b"), P("agent", "r"), [354, 110], [300, 126]), l: "tool call" },
+  query:   { d: () => C([240, 148], P("shop", "t"), [270, 176], [354, 160]), l: "query" },
+  raw:     { d: () => C(P("shop", "l"), P("ctx", "r"), [240, 186], [160, 180]), l: "raw JSON", lx: 196, ly: 180 },
+  torelay: { d: () => C(P("shop", "l"), P("relay", "r"), [282, 219], [270, 221]), l: "raw" },
+  summary: { d: () => C(P("relay", "l"), P("ctx", "r"), [138, 221], [136, 222]), l: "" },
+  tostore: { d: () => C(P("relay", "b"), P("store", "t"), [203, 256], [203, 262]), l: "store" },
+  expand:  { d: () => C(P("store", "l"), P("ctx", "b"), [100, 292], [68, 280]), l: "expand", lx: 90, ly: 302 },
+  reply:   { d: () => C(P("agent", "l"), P("user", "r"), [126, 110], [128, 40]), l: "answer", lx: 112, ly: 66 },
+  fork:    { d: () => C(P("agent", "t"), P("branch", "b"), [203, 84], [203, 70]), l: "fork" },
+  bshop:   { d: () => C(P("branch", "r"), P("shop", "t"), [290, 40], [380, 120]), l: "branch reads", lx: 286, ly: 98 },
+  join:    { d: () => C(P("branch", "l"), P("ctx", "t"), [120, 34], [40, 120]), l: "1-line answers", lx: 70, ly: 100 },
+};
+class Arch {
+  constructor(svg, lane) {
+    this.svg = svg; this.lane = lane; svg.setAttribute("viewBox", "0 0 420 318");
+    const mk = (tag, attrs, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+    this.mk = mk; this.e = {}; this.n = {};
+    for (const [k, v] of Object.entries(EDGES)) {
+      const p = mk("path", { d: v.d(), class: "edge" });
+      const len = p.getTotalLength(), mid = p.getPointAtLength(len / 2);
+      const t = mk("text", { x: v.lx ?? mid.x, y: (v.ly ?? mid.y) - 4, class: "elab", "text-anchor": "middle" }); t.textContent = v.l;
+      this.e[k] = { p, t, len };
+    }
+    for (const [k, b] of Object.entries(NODES)) {
+      const g = mk("g", { class: "node" });
+      mk("rect", { x: b.x, y: b.y, width: b.w, height: b.h, rx: 9 }, g);
+      const t = mk("text", { x: b.x + b.w / 2, y: b.y + (b.h > 42 ? 19 : 17), class: "t", "text-anchor": "middle" }, g); t.textContent = b.t;
+      const s = mk("text", { x: b.x + b.w / 2, y: b.y + (b.h > 42 ? 35 : 31), class: "s", "text-anchor": "middle" }, g); s.textContent = "";
+      this.n[k] = { g, s };
+    }
+    this.dots = mk("g", {});
+  }
+  setPolicy(p) {
+    const relay = isRelay(p), fork = isFork(p), rewrite = p === "relay_rewrite";
+    const showN = (k, on) => { this.n[k].g.style.display = on ? "" : "none"; };
+    const showE = (k, on) => { this.e[k].p.style.display = on ? "" : "none"; this.e[k].t.style.display = on ? "" : "none"; };
+    showN("relay", relay); showN("store", relay || rewrite); showN("branch", fork);
+    showE("raw", !relay); showE("torelay", relay); showE("summary", relay); showE("tostore", relay); showE("expand", relay);
+    showE("fork", fork); showE("bshop", fork); showE("join", fork);
+    this.n.relay.g.classList.toggle("ours", relay); this.n.store.g.classList.toggle("ours", relay);
+    this.sub("model", ((this.lane.cfg && this.lane.cfg.model) || "").split("/").pop().slice(0, 18));
+    this.sub("ctx", "0 tok"); this.sub("store", "0 tok kept out"); this.sub("shop", "raw JSON"); this.sub("agent", "runs the tools");
+    this.sub("relay", "store raw · append summary"); this.sub("branch", "parallel helpers"); this.sub("user", "");
+  }
+  sub(k, text) { this.n[k].s.textContent = text; }
+  on(k, ms = 700) { const g = this.n[k].g; g.classList.add("on"); clearTimeout(g._t); g._t = setTimeout(() => g.classList.remove("on"), ms); }
+  think(k, on) { this.n[k].g.classList.toggle("think", on); }
+  bad(k, ms = 1400) { const g = this.n[k].g; g.classList.add("bad"); setTimeout(() => g.classList.remove("bad"), ms); }
+  flow(k, n, color, o = {}) {
+    const e = this.e[k]; if (INSTANT || !e || e.p.style.display === "none") return;
+    e.p.classList.add("hot"); e.p.style.stroke = color; clearTimeout(e._t);
+    const dur = o.dur || 900, gap = o.gap || 70; n = Math.max(1, Math.min(o.max || 14, Math.round(n)));
+    e._t = setTimeout(() => { e.p.classList.remove("hot"); e.p.style.stroke = ""; }, dur + n * gap + 300);
+    if (reduce) return;
+    for (let i = 0; i < n; i++) {
+      const c = this.mk("circle", { r: o.r || 3.6, fill: color, class: "pkt", opacity: 0 }, this.dots);
+      const t0 = performance.now() + i * gap;
+      const step = now => {
+        const k2 = (now - t0) / dur;
+        if (k2 < 0) return requestAnimationFrame(step);
+        if (k2 >= 1) return c.remove();
+        const pt = e.p.getPointAtLength(e.len * (1 - Math.pow(1 - k2, 2)));
+        c.setAttribute("cx", pt.x); c.setAttribute("cy", pt.y); c.setAttribute("opacity", k2 > .85 ? (1 - k2) / .15 : 1);
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+  }
+}
+
+/* ---------------- one side ---------------- */
+class Lane {
+  constructor(id) {
+    this.id = id; this.root = $("#lane-" + id);
+    this.root.innerHTML = `
+      <div class="lanehead">
+        <div class="who"><i class="dot" data-k="dot"></i><div><h2 data-k="title"></h2><div class="model" data-k="model"></div></div></div>
+        <span class="pill" data-k="pill">idle</span>
+      </div>
+      <div class="lanebody">
+        <div class="part"><div class="eyebrow"><span>Architecture · live flow</span><span data-k="callno">call –</span></div><svg class="arch" data-k="arch" role="img" aria-label="Animated architecture: data moving between the parts"></svg></div>
+        <div class="part"><div class="eyebrow"><span>Usage</span><span data-k="ctxnow">0 tok in context</span></div>
+          <div class="usage">
+            <div><div class="ctxbar" data-k="bar" title="The prompt the model re-reads on every call"><div class="cacheline" data-k="cline" hidden></div></div><div class="ctxcap">context window</div></div>
+            <div class="meters">
+              <div class="meter"><span class="eyebrow">Total sent</span><span class="num" data-k="m-sent">0</span></div>
+              <div class="meter"><span class="eyebrow">Read fresh</span><span class="num" data-k="m-unc">0</span></div>
+              <div class="meter"><span class="eyebrow">Reused</span><span class="num" data-k="m-share">–</span><div class="bar"><i data-k="m-bar" style="width:0"></i></div></div>
+              <div class="meter"><span class="eyebrow">Cost</span><span class="num" data-k="m-cost">$0</span></div>
+              <div class="meter"><span class="eyebrow">1st token</span><span class="num" data-k="m-ttft">–</span></div>
+              <div class="meter"><span class="eyebrow">Ref store</span><span class="num" data-k="m-store">0</span></div>
+              <div class="meter"><span class="eyebrow">Model calls</span><span class="num" data-k="m-calls">0</span></div>
+              <div class="meter"><span class="eyebrow">Branch calls</span><span class="num" data-k="m-branch">0</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="caption" data-k="caption">Send a message to start the conversation.</div>
+      <ol class="steps" data-k="steps"></ol>
+      <div class="chat" data-k="chat" aria-live="polite"></div>`;
+    this.k = {}; this.root.querySelectorAll("[data-k]").forEach(e => this.k[e.dataset.k] = e);
+    this.arch = new Arch(this.k.arch, this);
+    this.reset();
+  }
+  color() { return css(this.cfgLabel === "Frontier" ? "--s-frontier" : "--s-" + this.policy) || css("--s-full"); }
+  configure(cfg, policy) {
+    this.cfg = cfg; this.policy = policy; this.cfgLabel = cfg.label;
+    this.k.title.textContent = this.id === "right" ? LABEL[policy] : (cfg.label === "Frontier" ? "Frontier · " : "Baseline · ") + LABEL[policy];
+    this.k.model.textContent = (cfg.model || "no model set") + (cfg.compat ? " (compat)" : "");
+    this.k.dot.style.background = this.color();
+    this.k.steps.innerHTML = (STEPS[policy] || STEPS.full).map(([b, t, w], i) => `<li class="${w || ""}" data-i="${i}"><b>${i + 1} · ${b}</b>${t}</li>`).join("");
+    this.arch.setPolicy(policy);
+    this.drawBar();
+  }
+  reset() {
+    this.calls = []; this.ttfts = []; this.sent = 0; this.cached = 0; this.cost = 0; this.expands = 0; this.store = 0;
+    this.done = true; this.answer = null; this.passed = null; this.error = null; this.rawTotal = 0; this.uturn = 0; this.branchCalls = 0;
+    this.blocks = [{ kind: "base", label: "system + tools", tok: 0 }];
+    this.lastPrompt = 0; this.lastCached = 0; this.forkCard = null;
+    this.k.chat.innerHTML = `<p class="empty">The conversation appears here: your messages, every tool call and result, and the answer. Follow-up messages continue the same conversation.</p>`;
+    ["m-sent", "m-unc", "m-store", "m-calls", "m-branch"].forEach(k => this.set(k, 0));
+    this.set("m-share", "–"); this.set("m-ttft", "–"); this.set("m-cost", "$0"); this.k["m-bar"].style.width = "0";
+    this.k.callno.textContent = "call –"; this.pill("idle", ""); this.step(-1); this.caption("Send a message to start the conversation.");
+    if (this.policy) this.arch.setPolicy(this.policy);
+    this.drawBar();
+  }
+  set(k, v) { const el = this.k[k]; if (typeof v === "number") return tween(el, v, kfmt); delete el.dataset.v; el.textContent = v; }
+  caption(html) { this.k.caption.innerHTML = html; }
+  pill(text, cls) { this.k.pill.textContent = text; this.k.pill.className = "pill " + cls; }
+  step(i) { this.k.steps.querySelectorAll("li").forEach(li => li.classList.toggle("on", +li.dataset.i === i)); }
+  say(html, cls) {
+    const f = this.k.chat; const e = f.querySelector(".empty"); if (e) e.remove();
+    f.insertAdjacentHTML("beforeend", `<div class="b ${cls}">${html}</div>`);
+    f.scrollTo({ top: f.scrollHeight, behavior: reduce ? "auto" : "smooth" });
+    return f.lastElementChild;
+  }
+  stats() {
+    const trunk = this.calls.filter(c => !c.branch);
+    return { sent: this.sent, uncached: this.sent - this.cached, peak: Math.max(0, ...trunk.map(c => c.prompt)),
+      cost: this.cost, ttft: median(this.ttfts), calls: trunk.length, raw: this.rawTotal, store: this.store };
+  }
+  sumBlocks(from = 1) { return this.blocks.slice(from).reduce((a, b) => a + b.tok, 0); }
+  drawBar() {
+    const bar = this.k.bar, H = 232, unit = H / PEAK, cut = this.lastCached * unit;
+    if (this.lastPrompt) this.blocks[0].tok = Math.max(30, this.lastPrompt - this.sumBlocks(1));   // total always = measured prompt
+    let y = 0;
+    const have = bar.querySelectorAll(".seg");
+    this.blocks.forEach((b, i) => {
+      const h = Math.max(1.5, b.tok * unit), hc = Math.max(0, Math.min(h, cut - y)); y += h;
+      const bg = hc >= h ? css("--cached") : hc <= 0 ? css("--fresh") : `linear-gradient(to top, ${css("--cached")} 0 ${hc}px, ${css("--fresh")} ${hc}px 100%)`;
+      let el = have[i];
+      if (!el) { el = document.createElement("div"); el.className = "seg newseg"; el.style.height = "0px"; bar.appendChild(el); void el.offsetWidth; }
+      el.style.height = h + "px"; el.style.background = bg;
+      const marks = [];
+      if (b.edited) marks.push(`inset 0 0 0 2px ${css("--edited")}`);
+      if (b.kind === "user") marks.push(`inset 4px 0 0 ${css("--s-relay_append")}`);
+      if (b.kind === "join") marks.push(`inset 4px 0 0 ${css("--s-fork_join")}`);
+      el.style.boxShadow = marks.join(", ");
+      el.title = `${b.label}: ~${fmt(b.tok)} tokens`;
+      el.innerHTML = h >= 13 ? `<span>${esc(b.label)} · ${kfmt(b.tok)}</span>` : "";
+    });
+    for (let i = this.blocks.length; i < have.length; i++) have[i].remove();
+    const cl = this.k.cline; cl.hidden = !(this.lastCached > 0); cl.style.bottom = Math.min(H - 2, cut) + "px";
+    this.k.ctxnow.textContent = this.lastPrompt ? `${kfmt(this.lastPrompt)} tok in context` : "0 tok in context";
+    this.arch.sub("ctx", this.lastPrompt ? `${kfmt(this.lastPrompt)} · ${fmt(this.lastCached / this.lastPrompt * 100)}% cached` : "0 tok");
+  }
+  beginTurn(n, text) {
+    this.uturn = n; this.done = false; this.answer = null; this.passed = null; this.error = null; this.forkCard = null;
+    this.blocks.push({ kind: "user", label: `you · msg ${n}`, tok: TOK(text.length) });
+    this.say(`<span class="who">You · message ${n}</span>${esc(text)}`, "you");
+    this.arch.flow("ask", 4, css("--s-relay_append"), { gap: 90 }); this.arch.on("user"); this.arch.sub("user", `message ${n}`);
+    this.pill("starting", "run"); this.drawBar();
+  }
+  addCall(ev, branch) {
+    const p = ev.prompt_tokens || 0, ca = Math.min(ev.cached_tokens || 0, p);
+    this.calls.push({ uturn: this.uturn, turn: ev.turn, branch: branch || null, prompt: p, cached: ca, ttft: ev.ttft, cost: ev.cost || 0 });
+    if (ev.ttft != null) this.ttfts.push(ev.ttft);
+    this.sent += p; this.cached += ca; this.cost += ev.cost || 0;
+    this.set("m-sent", this.sent); this.set("m-unc", this.sent - this.cached);
+    const share = this.sent ? this.cached / this.sent : 0;
+    this.set("m-share", ev.cached_tokens == null && !this.cached ? "n/a" : fmt(share * 100) + "%");
+    this.k["m-bar"].style.width = (share * 100) + "%";
+    tween(this.k["m-cost"], this.cost, money);
+    return { p, ca };
+  }
+  on(ev) {
+    const A = this.arch, gold = css("--s-relay_append");
+    switch (ev.kind) {
+      case "call_start":
+        this.k.callno.textContent = `call ${ev.turn}`; this.pill("reading", "run"); this.step(0);
+        if (this.calls.length === 0 && ev.turn === 1) this.blocks[0].tok = Math.max(this.blocks[0].tok, Math.round(ev.prompt_chars / 4) - this.sumBlocks(1));
+        this.caption(`<b>Call ${ev.turn}:</b> the agent sends the whole conversation to the model.`);
+        A.flow("send", Math.max(3, (this.lastPrompt || 400) / 500), this.lastPrompt && this.lastCached / this.lastPrompt > .5 ? css("--cached") : css("--fresh"), { gap: 55 });
+        A.on("ctx"); A.think("model", true); A.sub("model", `reading · call ${ev.turn}`);
+        break;
+      case "first_token": this.set("m-ttft", fmt(ev.ttft, 2) + "s"); A.think("model", false); A.on("model", 500); break;
+      case "call_end": {
+        const { p, ca } = this.addCall(ev);
+        this.set("m-calls", this.calls.filter(c => !c.branch).length);
+        this.lastPrompt = p; this.lastCached = ca;
+        this.blocks[0].tok = Math.max(30, p - this.sumBlocks(1));        // bar total always equals the measured prompt
+        PEAK = Math.max(PEAK, p * 1.1); App.redrawBars();
+        A.think("model", false); A.sub("model", `call ${ev.turn} · ${kfmt(p)} in`);
+        this.say(`call ${ev.turn} · ${fmt(p)} in · <span class="c">${ev.cached_tokens == null ? "cache n/a" : fmt(ca) + " reused"}</span> · <span class="f">${fmt(p - ca)} fresh</span> · ${fmt(ev.ttft, 2)}s`, "uline");
+        this.caption(`<b>Call ${ev.turn} read ${fmt(p)} tokens:</b> <span style="color:var(--cached)">${fmt(ca)} reused from cache</span>, <span style="color:var(--fresh)">${fmt(p - ca)} read fresh</span>.`);
+        App.update(); break;
+      }
+      case "tool_call":
+        A.flow("call", 3, css("--ink"), { gap: 90 }); A.on("agent");
+        if (ev.name === "submit_answer") { this.caption(`<b>Answering</b>`); break; }
+        if (ev.name === "fork") break;
+        this.pill("tool", "run"); this.step(1);
+        this.say(`→ <b>${esc(ev.name)}</b>(${esc(ev.args)})`, "step");
+        this.caption(`<b>Tool call:</b> <span class="mono">${esc(ev.name)}(${esc(ev.args)})</span>${ev.name === "expand" ? " pulls exact rows back from the ref store." : " asks the shop for data."}`);
+        if (ev.name !== "expand") later(() => { A.flow("query", 3, css("--ink"), { gap: 90 }); A.on("shop"); }, 450);
+        break;
+      case "tool_result": {
+        this.rawTotal += ev.raw_chars / 4;
+        const stored = !!(ev.ref && ev.appended_summary);
+        if (ev.ref) { this.store += ev.raw_chars / 4; this.set("m-store", this.store); A.sub("store", `${kfmt(this.store)} tok kept out`); }
+        const blk = { kind: "tool", name: ev.name, label: stored ? `${short(ev.name)} → ${ev.ref}` : `${short(ev.name)} raw`, tok: TOK(ev.chars),
+          rawTok: Math.round(ev.raw_chars / 4), ref: ev.ref, stored, summaryTok: ev.summary_chars ? TOK(ev.summary_chars) : null };
+        const share = ev.raw_chars ? Math.min(1, ev.chars / ev.raw_chars) : 1;
+        const head = stored ? `<span><b>${esc(ev.name)}</b> result · raw ${kfmt(ev.raw_chars / 4)} tok stored as <span class="ref">${esc(ev.ref)}</span></span><span>${kfmt(ev.chars / 4)} tok summary appended ▾</span>`
+          : `<span><b>${esc(ev.name)}</b> result</span><span>${kfmt(ev.raw_chars / 4)} tok raw JSON appended ▾</span>`;
+        const text = stored ? esc(ev.content).replace(/ref_[\w]+/g, r => `<span class="ref">${r}</span>`) : esc(ev.content);
+        this.say(`<details><summary>${head}</summary><div class="size"><i style="width:${(share * 100).toFixed(1)}%;background:${this.color()}"></i></div><pre>${text}</pre></details>`, "tool");
+        if (stored) {
+          this.step(2); A.flow("torelay", ev.raw_chars / 1200, css("--fresh"), { gap: 45 }); A.on("relay", 1400);
+          later(() => { A.flow("tostore", ev.raw_chars / 1500, gold, { gap: 45 }); A.on("store"); A.flow("summary", Math.max(1, ev.chars / 1500), css("--cached"), { gap: 120 }); }, 700);
+          later(() => { if (!this.done) this.step(3); this.blocks.push(blk); this.drawBar(); }, 1300);
+          this.caption(`<b>Stored:</b> ${kfmt(ev.raw_chars / 4)} tokens of raw JSON go into the ref store as <span class="ref">${esc(ev.ref)}</span>. Only a ${kfmt(ev.chars / 4)}-token summary joins the conversation.`);
+        } else {
+          this.step(2); A.flow("raw", ev.raw_chars / 1000, css("--fresh"), { gap: 40, max: 18 });
+          if (ev.ref) later(() => A.on("store"), 600);
+          later(() => { if (!this.done && this.policy === "full") this.step(3); this.blocks.push(blk); this.drawBar(); }, 1000);
+          this.caption(`<b>Appended:</b> all ${kfmt(ev.raw_chars / 4)} tokens of raw JSON join the conversation and are re-read on every later call, including follow-up messages.`);
+        }
+        break;
+      }
+      case "edit": {
+        const tools = this.blocks.filter(b => b.kind === "tool" && b.name !== "expand");
+        if (this.policy === "truncate") tools.slice(0, -2).forEach(b => { if (!b.edited) { b.edited = true; b.tok = 30; b.label = `${short(b.name)} cut`; } });
+        if (this.policy === "relay_rewrite") tools.slice(0, -1).forEach(b => { if (!b.edited && b.summaryTok) { b.edited = true; b.tok = b.summaryTok; b.label = `${short(b.name)} → ${b.ref}`; } });
+        this.step(3); this.drawBar(); A.bad("ctx");
+        this.caption(`<b style="color:var(--edited)">History edited</b> before call ${ev.turn}: ${ev.messages} earlier message(s) rewritten. The cache only matches up to the first edit.`);
+        this.say(`⚠ History edited before call ${ev.turn}: ${ev.messages} earlier message(s) rewritten. Everything after the edit is read fresh again.`, "edit");
+        break;
+      }
+      case "expand":
+        this.expands++;
+        A.flow("expand", 4, gold, { gap: 80 }); A.on("store");
+        later(() => { this.blocks.push({ kind: "tool", name: "expand", label: `expand ${ev.ref_id}`, tok: TOK(ev.chars) }); this.drawBar(); }, 900);
+        this.say(`<details><summary><span><b>expand</b>(${esc(ev.ref_id)}) · exact rows back</span><span>${kfmt(ev.chars / 4)} tok ▾</span></summary><pre>${esc(ev.content)}</pre></details>`, "tool");
+        break;
+      case "fork": {
+        this.step(1); A.flow("fork", ev.questions.length + 2, css("--s-fork_join"), { gap: 70 }); A.on("branch", 1500);
+        A.sub("branch", `×${ev.questions.length} · ${ev.mode === "warm" ? "warm, then fan out" : "all at once"}`);
+        this.caption(`<b>Fork:</b> ${ev.questions.length} independent sub-questions go to branches. Each starts from this exact conversation, so its prefix is a cache hit.`);
+        this.forkCard = this.say(`<b>fork</b> · ${ev.questions.length} branches · ${ev.mode === "warm" ? "warm the cache first, then fan out" : "all at once"}<div class="rows">${ev.questions.map((q, i) => `<div class="br" data-b="${i + 1}"><span class="faint">b${i + 1}</span><span class="q" title="${esc(q)}">${esc(q)}</span><span class="a">waiting</span></div>`).join("")}</div>`, "fork");
+        break;
+      }
+      case "branch_start": { const r = this.forkCard && this.forkCard.querySelector(`[data-b="${ev.branch}"]`); if (r) { r.classList.add("run"); r.querySelector(".a").textContent = "running…"; } A.on("branch", 900); this.step(2); break; }
+      case "branch_first_token": break;
+      case "branch_call_end": {
+        this.addCall(ev, ev.branch); this.branchCalls++; this.set("m-branch", this.branchCalls);
+        const r = this.forkCard && this.forkCard.querySelector(`[data-b="${ev.branch}"]`);
+        if (r) r.querySelector(".a").textContent = `${kfmt(ev.prompt_tokens)} in · ${fmt((ev.cached_tokens || 0) / Math.max(1, ev.prompt_tokens) * 100)}% cached`;
+        App.update(); break;
+      }
+      case "branch_tool": {
+        this.rawTotal += ev.raw_chars / 4; this.store += ev.raw_chars / 4; this.set("m-store", this.store); A.sub("store", `${kfmt(this.store)} tok kept out`);
+        A.flow("bshop", 4, css("--s-fork_join"), { gap: 70 }); A.on("shop");
+        const r = this.forkCard && this.forkCard.querySelector(`[data-b="${ev.branch}"]`);
+        if (r) r.querySelector(".a").textContent = `${short(ev.name)}: ${kfmt(ev.raw_chars / 4)} raw → ${kfmt(ev.chars / 4)}`;
+        break;
+      }
+      case "branch_answer": {
+        const r = this.forkCard && this.forkCard.querySelector(`[data-b="${ev.branch}"]`);
+        if (r) { r.classList.remove("run"); if (ev.answer) r.classList.add("ok"); r.querySelector(".a").textContent = ev.answer ? "✓ " + ev.answer : "✕ " + (ev.error || "no answer"); r.title = ev.answer || ""; }
+        break;
+      }
+      case "join":
+        this.step(3); A.flow("join", ev.branches + 1, css("--s-fork_join"), { gap: 90 }); A.on("ctx", 1200);
+        later(() => { this.blocks.push({ kind: "join", label: `fork → ${ev.branches} answers`, tok: TOK(ev.chars) }); this.drawBar(); }, 900);
+        this.caption(`<b>Join:</b> only ${ev.branches} one-line answers (${kfmt(ev.chars / 4)} tokens) join the trunk. The raw data stayed inside the branches.`);
+        this.say(`⇢ join · ${ev.branches} one-line answers · ${kfmt(ev.chars / 4)} tok into the trunk · branches took ${fmt(ev.seconds, 1)}s`, "uline");
+        break;
+      case "answer": {
+        this.answer = ev.answer; this.passed = ev.passed; this.step(-1);
+        A.flow("reply", 5, css(ev.passed == null ? "--ink" : ev.passed ? "--good" : "--bad"), { gap: 80 }); A.on("user", 1400);
+        const v = ev.passed == null ? "" : ev.passed ? '<span class="vpill pass">✓ correct</span>' : '<span class="vpill fail">✕ wrong</span>';
+        this.say(`${esc(ev.answer ?? "(no answer)")}${v}<span class="meta">${ev.calls} model calls${ev.branches ? ` + ${ev.branches} branches` : ""} · ${fmt(ev.wall, 1)}s${ev.gold != null ? ` · correct answer: ${esc(ev.gold)}` : ""}</span>`, "answer");
+        this.caption(`<b>Answered</b> message ${this.uturn} in ${fmt(ev.wall, 1)}s. Send a follow-up to continue this conversation.`);
+        break;
+      }
+      case "error":
+        this.error = ev.message; this.say(esc(ev.message), "err"); this.pill("error", "err"); this.caption(`<span style="color:var(--bad)">${esc(ev.message)}</span>`); break;
+      case "done":
+        this.done = true; this.step(-1); A.think("model", false);
+        if (!this.error) this.pill(this.passed == null ? "answered" : this.passed ? "✓ correct" : "✕ wrong", this.passed == null ? "done" : this.passed ? "pass" : "fail");
+        App.update(); break;
+    }
+  }
+}
+
+/* ---------------- race bars ---------------- */
+const METRICS = [
+  { k: "sent", name: "Tokens sent", sub: "all calls, branches included", f: kfmt },
+  { k: "uncached", name: "Read fresh", sub: "not from cache", f: kfmt },
+  { k: "peak", name: "Peak prompt", sub: "largest trunk call", f: kfmt },
+  { k: "cost", name: "Cost", sub: "at Settings prices", f: money },
+  { k: "ttft", name: "First token", sub: "median wait", f: v => fmt(v, 2) + "s" },
+];
+const Race = {
+  init() {
+    $("#race").innerHTML = METRICS.map(m => `
+      <div class="rrow" data-m="${m.k}"><div class="rname">${m.name}<small>${m.sub}</small></div>
+        <div class="rbars">
+          <div class="rbar"><span data-r="ln">Left</span><span class="rtrack"><i data-r="lb"></i><span data-r="lv"></span></span></div>
+          <div class="rbar"><span data-r="rn">Right</span><span class="rtrack"><i data-r="rb"></i><i class="savedseg" data-r="sv" style="width:0"></i><span data-r="rv"></span></span></div>
+        </div><div class="rdelta flat" data-r="d">–<small>waiting</small></div></div>`).join("");
+  },
+  update(L, R) {
+    const a = L.stats(), b = R.stats(), cl = L.color(), cr = R.color();
+    $("#raceKey").innerHTML = `<span><i class="dot" style="background:${cl}"></i>${esc(L.k.title.textContent)}</span><span><i class="dot" style="background:${cr}"></i>${esc(R.k.title.textContent)}</span><span><i class="sq" style="background:repeating-linear-gradient(135deg,var(--saved) 0 3px,transparent 3px 6px);outline:1px dashed var(--saved)"></i>Saved</span>`;
+    const saves = [];
+    METRICS.forEach(m => {
+      const row = $(`.rrow[data-m="${m.k}"]`), q = s => row.querySelector(`[data-r="${s}"]`);
+      const va = a[m.k], vb = b[m.k], mx = Math.max(va || 0, vb || 0) || 1;
+      q("ln").textContent = LABEL[L.policy]; q("rn").textContent = LABEL[R.policy];
+      const wa = (va || 0) / mx * 80, wb = (vb || 0) / mx * 80;
+      q("lb").style.width = wa + "%"; q("lb").style.background = cl; q("rb").style.width = wb + "%"; q("rb").style.background = cr;
+      if (va) tween(q("lv"), va, m.f); else { delete q("lv").dataset.v; q("lv").textContent = ""; } q("lv").style.left = wa + "%";
+      if (vb) tween(q("rv"), vb, m.f); else { delete q("rv").dataset.v; q("rv").textContent = ""; } q("rv").style.left = Math.max(wa, wb) + "%";
+      const sv = q("sv"); if (va && vb && vb < va) { sv.style.left = wb + "%"; sv.style.width = (wa - wb) + "%"; } else sv.style.width = "0";
+      const d = q("d");
+      if (va && vb) {
+        const pct = (va - vb) / va * 100; saves.push(Math.max(-100, Math.min(100, pct)));
+        d.className = "rdelta " + (pct > 2 ? "good" : pct < -2 ? "bad" : "flat");
+        d.innerHTML = `${pct > 2 ? "▼ " + fmt(pct) + "%" : pct < -2 ? "▲ " + fmt(-pct) + "%" : "≈ same"}<small>${pct > 2 ? fmt(va / vb, 1) + "x less" : pct < -2 ? "more than left" : "no real change"}</small>`;
+      } else { d.className = "rdelta flat"; d.innerHTML = "–<small>waiting</small>"; }
+    });
+    const ov = saves.length ? saves.reduce((x, y) => x + y, 0) / saves.length : null;
+    $("#overallBar").style.width = ov == null ? "0" : Math.max(2, Math.min(100, ov)) + "%";
+    $("#overallTxt").textContent = ov == null ? "waiting for a message" : ov > 0 ? `${LABEL[R.policy]} saved ${fmt(ov)}% on average` : `no saving on average (${fmt(ov)}%)`;
+    const n = $("#overallNum"); n.textContent = ov == null ? "–" : (ov > 2 ? "▼ " : "") + fmt(Math.abs(ov)) + "%"; n.className = "rdelta " + (ov == null ? "flat" : ov > 2 ? "good" : ov < -2 ? "bad" : "flat");
+  }
+};
+
+/* ---------------- call matrix ---------------- */
+const MX = [
+  { k: "prompt", name: "Sent", col: l => l.color(), f: kfmt }, { k: "cached", name: "Reused", col: () => css("--cached"), f: kfmt },
+  { k: "fresh", name: "Fresh", col: () => css("--fresh"), f: kfmt }, { k: "share", name: "Cached", col: () => css("--cached"), f: v => fmt(v * 100) + "%" },
+  { k: "ttft", name: "1st token", col: () => css("--fresh"), f: v => v == null ? "–" : fmt(v, 2) + "s" }, { k: "cost", name: "Cost", col: () => css("--s-relay_append"), f: money },
+];
+const Matrix = {
+  shown: { left: 0, right: 0 },
+  rows(l) { return l.calls.map(c => ({ ...c, fresh: c.prompt - c.cached, share: c.prompt ? c.cached / c.prompt : 0 })); },
+  update(L, R) {
+    const data = { left: this.rows(L), right: this.rows(R) }, max = {};
+    MX.forEach(m => max[m.k] = m.k === "share" ? 1 : Math.max(1e-9, ...data.left.concat(data.right).map(r => r[m.k] || 0)));
+    [["left", L, "#mxL"], ["right", R, "#mxR"]].forEach(([side, lane, sel]) => {
+      const rows = data[side], before = this.shown[side];
+      const cell = (m, v, d) => { const pct = v ? 10 + 72 * Math.min(1, v / max[m.k]) : 0; return `<td style="background:color-mix(in srgb, ${m.col(lane)} ${pct.toFixed(0)}%, var(--panel-2));--d:${d}ms">${m.f(v)}</td>`; };
+      let body = "", last = 0;
+      rows.forEach((r, i) => {
+        if (r.uturn !== last) { body += `<tr class="sep"><td colspan="${MX.length + 1}">message ${r.uturn}</td></tr>`; last = r.uturn; }
+        body += `<tr class="${i >= before ? "in" : ""} ${r.branch ? "branch" : ""}"><td>${r.branch ? `branch ${r.branch}` : `call ${r.turn}`}</td>${MX.map((m, j) => cell(m, r[m.k], j * 55)).join("")}</tr>`;
+      });
+      if (!rows.length) body = `<tr class="empty"><td colspan="${MX.length + 1}">Rows appear here as each model call finishes.</td></tr>`;
+      else { const st = lane.stats(); const t = { prompt: st.sent, cached: st.sent - st.uncached, fresh: st.uncached, share: st.sent ? (st.sent - st.uncached) / st.sent : 0, ttft: st.ttft, cost: st.cost };
+        body += `<tr class="total"><td>total</td>${MX.map(m => `<td>${m.f(t[m.k])}</td>`).join("")}</tr>`; }
+      $(sel).innerHTML = `<h3><i class="dot" style="background:${lane.color()}"></i>${esc(lane.k.title.textContent)}</h3><table class="mx"><thead><tr><th>Call</th>${MX.map(m => `<th>${m.name}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`;
+      this.shown[side] = rows.length;
+    });
+  }
+};
+
+/* ---------------- per-call line chart (trunk calls, whole conversation) ---------------- */
+function drawLines(L, R) {
+  const svg = $("#lineChart"), W = 420, H = 240, pl = 46, pr = 12, pt = 10, pb = 28;
+  const series = [L, R].map(l => ({ l, c: l.calls.filter(c => !c.branch) }));
+  const n = Math.max(2, ...series.map(s => s.c.length)), ymax = Math.max(1000, ...series.flatMap(s => s.c.map(c => c.prompt)));
+  const x = i => pl + (i - 1) / (n - 1) * (W - pl - pr), y = v => pt + (1 - v / ymax) * (H - pt - pb);
+  let h = "";
+  [0, ymax / 2, ymax].forEach(v => { h += `<line class="gridl" x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${kfmt(v)}</text>`; });
+  for (let i = 1; i <= n; i++) if (n <= 16 || i % 2) h += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${i}</text>`;
+  series.forEach(({ l, c }) => {
+    if (!c.length) return;
+    const col = l.color(), path = k => c.map((r, i) => `${i ? "L" : "M"}${x(i + 1).toFixed(1)},${y(k(r)).toFixed(1)}`).join("");
+    c.forEach((r, i) => { if (i && r.uturn !== c[i - 1].uturn) h += `<line x1="${x(i + .5)}" x2="${x(i + .5)}" y1="${pt}" y2="${H - pb}" stroke="${col}" stroke-dasharray="2 4" opacity=".5"/>`; });
+    h += `<path d="${path(r => r.prompt)}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    h += `<path d="${path(r => r.prompt - r.cached)}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="4 4" opacity=".85"/>`;
+    const lst = c[c.length - 1]; h += `<circle cx="${x(c.length)}" cy="${y(lst.prompt)}" r="4.5" fill="${col}" stroke="${css("--panel")}" stroke-width="2"/>`;
+  });
+  svg.innerHTML = h;
+  $("#lineKey").innerHTML = series.map(({ l }) => `<span><i class="sw" style="border-color:${l.color()}"></i>${esc(LABEL[l.policy])} sent</span><span><i class="sw dash" style="border-color:${l.color()}"></i>read fresh</span>`).join("") + `<span class="faint">dotted lines = new message</span>`;
+}
+
+/* ---------------- settings (key stays on the local server; the page only ever sees a masked form) ---------------- */
+const Settings = {
+  init(app) {
+    this.app = app;
+    $("#setBtn").onclick = () => this.open($("#settings").hidden);
+    $("#showKey").onclick = () => { const k = $("#fwKey"); const show = k.type === "password"; k.type = show ? "text" : "password"; $("#showKey").textContent = show ? "Hide" : "Show"; };
+    $("#saveSet").onclick = () => this.post({ action: "save", key: $("#fwKey").value.trim(), model: $("#fwModel").value.trim(),
+      prices: [$("#pIn").value, $("#pCached").value, $("#pOut").value], remember: $("#remember").checked }, "Testing the key and model…");
+    $("#useMock").onclick = () => this.post({ action: "mock" }, "Switching to the mock model…");
+    $("#forgetKey").onclick = () => this.post({ action: "forget" }, "Removing the key…");
+    $("#findModels").onclick = () => this.findModels();
+    $("#modelList").onchange = e => { if (e.target.value) { $("#fwModel").value = e.target.value; this.say("Model chosen. Press Save and test.", null); } };
+    this.fill();
+    if (!CFG.mock && !CFG.settings.has_key) this.open(true);
+  },
+  open(on) { $("#settings").hidden = !on; $("#setBtn").setAttribute("aria-expanded", String(!!on)); if (on) $(CFG.settings.has_key ? "#fwModel" : "#fwKey").focus(); },
+  say(msg, ok) { const e = $("#setStatus"); e.textContent = msg; e.className = "status" + (ok == null ? "" : ok ? " ok" : " bad"); },
+  fill() {
+    const st = CFG.settings;
+    $("#fwKey").value = ""; $("#fwKey").type = "password"; $("#showKey").textContent = "Show";
+    $("#fwKey").placeholder = st.has_key ? `saved: ${st.key_masked} · paste a new key to replace it` : "fw_...";
+    $("#fwModel").value = st.model || "";
+    $("#pIn").value = st.prices.in; $("#pCached").value = st.prices.cached; $("#pOut").value = st.prices.out;
+    $("#remember").checked = !!st.remembered;
+    $("#savedNow").innerHTML = `<span>Mode <b>${st.mode === "mock" ? "mock model" : "Fireworks"}</b></span>
+      <span>Key <b>${st.has_key ? esc(st.key_masked) : "not set"}</b>${st.remembered ? " (remembered)" : st.has_key ? " (this session only)" : ""}</span>
+      <span>Model <b>${esc(st.model || "not set")}</b></span><span>Prices <b>$${st.prices.in} / $${st.prices.cached} / $${st.prices.out}</b> per 1M</span>
+      ${st.left_fixed ? `<span>Left lane <b>${esc(CFG.lanes.left.model)}</b> (set at startup)</span>` : ""}`;
+    if (st.tested) this.say(`${st.tested.ok ? "✓" : "✕"} ${st.tested.message} (${st.tested.at})`, st.tested.ok);
+  },
+  async findModels() {
+    this.say("Loading tool-calling models from Fireworks…", null); $("#findModels").disabled = true;
+    try {
+      const r = await fetch("/api/models", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: $("#fwKey").value.trim() }) });
+      const j = await r.json();
+      if (!r.ok || !j.ok) { this.say(j.error || j.message || "Could not load models.", false); return; }
+      if (!j.models.length) { this.say("No serverless tool-calling models came back for this key.", false); return; }
+      const label = m => `${m.name}${m.context ? " · " + Math.round(m.context / 1000) + "k context" : ""}`;
+      $("#modelOpts").innerHTML = j.models.map(m => `<option value="${esc(m.id)}">${esc(label(m))}</option>`).join("");
+      const sel = $("#modelList");
+      sel.innerHTML = `<option value="">Pick one of ${j.models.length} tool-calling serverless models…</option>` + j.models.map(m => `<option value="${esc(m.id)}">${esc(label(m))} — ${esc(m.id)}</option>`).join("");
+      sel.hidden = false; sel.focus(); this.say(`Found ${j.models.length} models. Pick one, then press Save and test.`, true);
+    } catch (e) { this.say("Could not reach live_server.py. Is it still running?", false); }
+    finally { $("#findModels").disabled = false; }
+  },
+  async post(body, busy) {
+    this.say(busy, null); $("#saveSet").disabled = true;
+    try {
+      const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const j = await r.json();
+      if (!r.ok) { this.say(j.error || "Could not save.", false); return; }
+      this.app.applyConfig(j);
+      if (body.action === "mock") this.say("Using the mock model. Numbers are not results.", null);
+      else if (body.action === "forget") this.say("Key removed.", null);
+      else if (!j.settings.has_key) this.say("Paste your Fireworks API key.", false);
+      else if (!j.settings.model) this.say("Saved the key. Now enter a model id or press Find models.", false);
+    } catch (e) { this.say("Could not reach live_server.py. Is it still running?", false); }
+    finally { $("#saveSet").disabled = false; }
+  }
+};
+
+/* ---------------- app: conversation, runs, replay ---------------- */
+const App = {
+  L: null, R: null, sid: null, msgs: 0, conv: null, timers: [], replaying: false, runs: [],
+  redrawBars() { this.L.drawBar(); this.R.drawBar(); },
+  update() {
+    Race.update(this.L, this.R); drawLines(this.L, this.R); Matrix.update(this.L, this.R);
+    if (this.L.done && this.R.done && this.msgs) this.verdict();
+  },
+  verdict() {
+    const a = this.L.stats(), b = this.R.stats(), v = $("#verdict");
+    if (!a.sent || !b.sent) { v.hidden = true; return; }
+    const rs = a.sent / b.sent, ru = a.uncached && b.uncached ? a.uncached / b.uncached : null, rc = a.cost && b.cost ? a.cost / b.cost : null;
+    const ans = l => l.passed == null ? esc(l.answer ?? "none") : (l.passed ? "✓ " : "✕ ") + esc(l.answer ?? "none");
+    const small = rs < 1.5 && this.msgs < 2 ? ` <b>Small gap:</b> one short message gives little to resend. Ask a follow-up: every earlier result rides along on the left, so the gap grows with each message.` : "";
+    const mock = this.replaying ? this.repMock : CFG.mock;
+    v.hidden = false;
+    v.innerHTML = `<div class="stat"><span class="eyebrow">Tokens sent</span><span class="big">${fmt(rs, 1)}x ${rs >= 1 ? "fewer" : "more"}</span></div>
+      ${ru ? `<div class="stat"><span class="eyebrow">Read fresh</span><span class="big">${fmt(ru >= 1 ? ru : 1 / ru, 1)}x ${ru >= 1 ? "fewer" : "more"}</span></div>` : ""}
+      ${rc ? `<div class="stat"><span class="eyebrow">Cost</span><span class="big">${fmt(rc >= 1 ? rc : 1 / rc, 1)}x ${rc >= 1 ? "cheaper" : "pricier"}</span></div>` : ""}
+      <p>${this.replaying ? "<b>Replay.</b> " : ""}${esc(LABEL[this.R.policy])} vs ${esc(LABEL[this.L.policy])} over ${this.msgs} message${this.msgs > 1 ? "s" : ""}. Latest answers: left ${ans(this.L)}, right ${ans(this.R)}.${small}${mock ? " Mock model: these numbers test the pipeline and are not results." : " A conversation is an example, not a benchmark; the dashboard reports the held-out set."}</p>`;
+  },
+  renderChips() {
+    const st = CFG.settings, L = CFG.lanes;
+    const ch = [CFG.mock ? `<span class="chip mock"><strong>MOCK</strong> pipeline test, not results</span>` : `<span class="chip live"><strong>LIVE</strong> real API calls</span>`];
+    if (!CFG.mock) ch.push(st.has_key ? `<span class="chip">Key <strong>${esc(st.key_masked)}</strong>${st.tested ? (st.tested.ok ? " ✓" : " ✕") : ""}</span>` : `<span class="chip warn"><strong>No API key</strong></span>`);
+    ch.push(`<span class="chip">Left <strong>${esc(L.left.model || "no model")}</strong></span>`, `<span class="chip">Right <strong>${esc(L.right.model || "no model")}</strong></span>`);
+    $("#chips").innerHTML = ch.join("");
+  },
+  applyConfig(cfg) { CFG = cfg; this.renderChips(); this.newConversation(); Settings.fill(); },
+  persist() {
+    try {
+      if (!this.conv) { sessionStorage.removeItem(SAVE_KEY); return; }
+      sessionStorage.setItem(SAVE_KEY, JSON.stringify({ sid: this.sid, conv: this.conv, left: $("#leftPol").value, right: $("#rightPol").value }));
+    } catch (e) {}
+  },
+  restore() {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(SAVE_KEY) || "null"); } catch (e) {}
+    if (!saved || !saved.conv || !saved.conv.turns.length) return;
+    if (!CFG.policies.includes(saved.left) || !CFG.policies.includes(saved.right)) return;
+    $("#leftPol").value = saved.left; $("#rightPol").value = saved.right;
+    this.L.configure(CFG.lanes.left, saved.left); this.R.configure(CFG.lanes.right, saved.right);
+    INSTANT = true;
+    try {
+      saved.conv.turns.forEach((turn, i) => {
+        this.L.beginTurn(i + 1, turn.prompt); this.R.beginTurn(i + 1, turn.prompt);
+        turn.events.forEach(({ ev }) => (ev.lane === "left" ? this.L : this.R).on(ev));
+      });
+    } finally { INSTANT = false; }
+    [this.L, this.R].forEach(l => { if (!l.done) { l.done = true; l.pill("interrupted", "done"); l.say("This message was still running when you left the page, so its last steps are missing. Send a new message to continue.", "err"); } });
+    this.sid = saved.sid; this.conv = saved.conv; this.msgs = saved.conv.turns.length;
+    this.convoInfo(); this.update();
+  },
+  convoInfo() { $("#convoInfo").textContent = this.msgs ? `Conversation · ${this.msgs} message${this.msgs > 1 ? "s" : ""}` : "New conversation"; },
+  newConversation() {
+    this.stop(true); this.cancelReplay(); this.mode("LIVE");
+    if (this.sid) fetch("/api/reset?sid=" + encodeURIComponent(this.sid)).catch(() => {});
+    this.sid = null; this.msgs = 0; this.conv = null; PEAK = 1500; Matrix.shown = { left: 0, right: 0 }; $("#verdict").hidden = true;
+    this.persist();
+    this.L.reset(); this.R.reset();
+    this.L.configure(CFG.lanes.left, $("#leftPol").value || CFG.lanes.left.policy); this.R.configure(CFG.lanes.right, $("#rightPol").value || CFG.lanes.right.policy);
+    this.convoInfo(); this.update();
+  },
+  run() {
+    const text = $("#prompt").value.trim(); if (!text) { $("#prompt").focus(); return; }
+    if (!CFG.lanes.left.ready || !CFG.lanes.right.ready) { Settings.open(true); Settings.say("Add your Fireworks key and model id first, then press Save and test.", false); return; }
+    if (this.replaying) this.newConversation();
+    if (!this.L.done || !this.R.done) return;
+    const sel = $("#sample"), task = sel.value && CFG.samples.find(s => s.id === sel.value), useTask = task && task.question === text;
+    const lp = $("#leftPol").value, rp = $("#rightPol").value;
+    if (!this.conv) this.conv = { id: Date.now(), at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), left: { policy: lp, cfg: CFG.lanes.left }, right: { policy: rp, cfg: CFG.lanes.right }, mock: CFG.mock, turns: [] };
+    const turn = { prompt: text, gold: useTask ? task.answer : null, events: [] }; this.conv.turns.push(turn);
+    const qs = new URLSearchParams({ q: text, left: lp, right: rp, sid: this.sid || "" }); if (useTask) qs.set("task", task.id);
+    $("#prompt").value = ""; $("#sample").value = ""; $("#goldline").textContent = useTask ? `Graded · correct answer: ${task.answer}` : "";
+    const t0 = performance.now();
+    es = new EventSource("/api/run?" + qs);
+    $("#runBtn").disabled = true; $("#stopBtn").disabled = false;
+    es.onmessage = m => {
+      const ev = JSON.parse(m.data);
+      if (ev.kind === "busy") { this.stop(true); return; }
+      if (ev.kind === "start") { this.sid = ev.sid; this.msgs = ev.user_turn; this.convoInfo(); this.persist(); this.L.beginTurn(ev.user_turn, ev.question); this.R.beginTurn(ev.user_turn, ev.question); return; }
+      if (ev.lane) { turn.events.push({ t: Math.round(performance.now() - t0), ev }); if (ev.kind === "done") this.persist(); }
+      if (ev.kind === "finished") { this.saveConv(); return this.stop(true); }
+      if (ev.lane) (ev.lane === "left" ? this.L : this.R).on(ev);
+    };
+    es.onerror = () => { if (es) { [this.L, this.R].forEach(l => { if (!l.done) { l.on({ kind: "error", message: "Lost the connection to live_server.py. Is it still running?" }); l.done = true; } }); this.stop(true); } };
+  },
+  stop(finished) {
+    if (this.replaying && !finished) { this.cancelReplay(); this.mode("LIVE"); }
+    if (es) { es.close(); es = null; }
+    $("#runBtn").disabled = false; $("#stopBtn").disabled = true;
+    if (!finished) [this.L, this.R].forEach(l => { if (l && !l.done) { l.done = true; l.pill("stopped", "done"); } });
+  },
+  mode(m) { const b = $("#modeBadge"); b.textContent = m; b.className = "badge" + (m === "REPLAY" ? " replay" : ""); },
+  loadRuns() { try { this.runs = JSON.parse(localStorage.getItem("cr-convos") || "[]"); } catch (e) { this.runs = []; } this.renderRuns(); },
+  renderRuns() {
+    const sel = $("#runsSel");
+    sel.innerHTML = this.runs.length ? this.runs.map(r => `<option value="${r.id}">${esc(r.at)} · ${esc(LABEL[r.left.policy])} vs ${esc(LABEL[r.right.policy])} · ${r.turns.length} msg · ${esc(r.turns[0].prompt.slice(0, 40))}${r.mock ? " (mock)" : ""}</option>`).join("") : `<option value="">No conversations recorded yet</option>`;
+    $("#replayBtn").disabled = !this.runs.length;
+  },
+  saveConv() {
+    const c = this.conv; if (!c || !c.turns.length) return;
+    this.runs = [c, ...this.runs.filter(r => r.id !== c.id)].slice(0, 6); this.renderRuns();
+    try { localStorage.setItem("cr-convos", JSON.stringify(this.runs)); } catch (e) { try { localStorage.setItem("cr-convos", JSON.stringify(this.runs.slice(0, 2))); } catch (e2) {} }
+  },
+  cancelReplay() { this.timers.forEach(clearTimeout); this.timers = []; this.replaying = false; },
+  replay() {
+    const run = this.runs.find(r => String(r.id) === $("#runsSel").value) || this.runs[0];
+    if (!run) return;
+    this.stop(true); this.cancelReplay();
+    if (this.sid) fetch("/api/reset?sid=" + encodeURIComponent(this.sid)).catch(() => {});
+    this.sid = null; this.conv = null; this.msgs = 0; PEAK = 1500; Matrix.shown = { left: 0, right: 0 }; $("#verdict").hidden = true;
+    $("#leftPol").value = run.left.policy; $("#rightPol").value = run.right.policy;
+    this.L.reset(); this.R.reset(); this.L.configure(run.left.cfg, run.left.policy); this.R.configure(run.right.cfg, run.right.policy); this.update();
+    this.replaying = true; this.repMock = run.mock; this.mode("REPLAY"); $("#stopBtn").disabled = false;
+    const speed = +$("#speedSel").value || 1; let offset = 300;
+    run.turns.forEach((turn, ti) => {
+      this.timers.push(setTimeout(() => { this.msgs = ti + 1; this.convoInfo(); this.L.beginTurn(ti + 1, turn.prompt); this.R.beginTurn(ti + 1, turn.prompt); }, offset));
+      turn.events.forEach(({ t, ev }) => this.timers.push(setTimeout(() => (ev.lane === "left" ? this.L : this.R).on(ev), offset + 400 + t / speed)));
+      offset += 400 + Math.max(0, ...turn.events.map(e => e.t)) / speed + 1500;
+    });
+    this.timers.push(setTimeout(() => { this.replaying = false; this.mode("LIVE"); $("#stopBtn").disabled = true; }, offset));
+  },
+  async boot() {
+    this.L = new Lane("left"); this.R = new Lane("right"); Race.init(); this.loadRuns();
+    try { CFG = await (await fetch("/api/config")).json(); }
+    catch (e) { $("#chips").innerHTML = `<span class="chip">Open this page from live_server.py (http://127.0.0.1:8800/chat), not as a file.</span>`; return; }
+    this.renderChips(); Settings.init(this);
+    const opt = (p, sel) => `<option value="${p}" ${p === sel ? "selected" : ""}>${LABEL[p] || p}</option>`;
+    $("#leftPol").innerHTML = CFG.policies.map(p => opt(p, CFG.lanes.left.policy)).join("");
+    $("#rightPol").innerHTML = CFG.policies.map(p => opt(p, CFG.lanes.right.policy)).join("");
+    const groups = {};
+    CFG.samples.forEach(s => { const g = (s.split === "dev" ? "Dev · " : "Test · ") + s.id.replace(/^dev-/, "").replace(/-\d+$/, "").replace(/_/g, " "); (groups[g] = groups[g] || []).push(s); });
+    $("#sample").innerHTML += Object.entries(groups).map(([g, ss]) => `<optgroup label="${esc(g)}">${ss.map(s => `<option value="${esc(s.id)}">${esc(s.id)}: ${esc(s.question.slice(0, 70))}${s.question.length > 70 ? "…" : ""}</option>`).join("")}</optgroup>`).join("");
+    $("#sample").onchange = e => { const s = CFG.samples.find(x => x.id === e.target.value); if (s) { $("#prompt").value = s.question; $("#goldline").textContent = `Graded · correct answer: ${s.answer}`; } else $("#goldline").textContent = ""; };
+    const first = CFG.samples.find(s => s.id === "cheaper_in_category-0") || CFG.samples[0];
+    if (first) { $("#sample").value = first.id; $("#prompt").value = first.question; $("#goldline").textContent = `Graded · correct answer: ${first.answer}`; }
+    const keep = (() => { try { return sessionStorage.getItem(SAVE_KEY); } catch (e) { return null; } })();
+    this.newConversation();
+    if (keep) { try { sessionStorage.setItem(SAVE_KEY, keep); } catch (e) {} this.restore(); }
+    $("#leftPol").onchange = $("#rightPol").onchange = () => this.newConversation();
+    $("#newConvo").onclick = () => this.newConversation();
+    $("#replayBtn").onclick = () => this.replay();
+    $("#composer").onsubmit = e => { e.preventDefault(); this.run(); };
+    $("#prompt").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.run(); } });
+    $("#stopBtn").onclick = () => this.stop();
+    if (new URLSearchParams(location.search).get("autorun")) this.run();
+  }
+};
+App.boot();
+})();
+</script>
+</body>
+</html>
